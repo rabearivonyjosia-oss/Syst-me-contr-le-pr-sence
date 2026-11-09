@@ -47,7 +47,9 @@ def construire_perimetre(utilisateur, params):
     elif utilisateur.est_enseignant:
         requete_cours = requete_cours.filter(enseignant=utilisateur)
     else:
-        requete_cours = requete_cours.filter(etudiants=utilisateur)
+        requete_cours = requete_cours.filter(
+            etudiants=utilisateur, niveau=utilisateur.niveau
+        )
 
     cours_id = _entier(params.get("cours"), "cours")
     if cours_id:

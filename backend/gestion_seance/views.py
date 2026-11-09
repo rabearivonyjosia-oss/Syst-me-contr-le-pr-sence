@@ -56,7 +56,9 @@ class SeanceViewSet(viewsets.ModelViewSet):
         elif utilisateur.est_enseignant:
             requete = requete.filter(cours__enseignant=utilisateur)
         else:
-            requete = requete.filter(cours__etudiants=utilisateur)
+            requete = requete.filter(
+                cours__etudiants=utilisateur, cours__niveau=utilisateur.niveau
+            )
 
         params = self.request.query_params
         cours_id = params.get("cours")

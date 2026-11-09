@@ -184,7 +184,21 @@ périmètre**.
 - **Audits Lighthouse/axe non automatisés dans ce dépôt** : la méthode et les
   points de contrôle sont décrits dans `IHM-CHECKLIST.md`.
 
-## 8. Critères d'acceptation transverses
+## 8. Corrections ciblées (novembre 2026)
+
+### 8.1 Cohérence des niveaux
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| C1 | Un étudiant ne peut être inscrit qu'à un cours **de son niveau** (`CustomUser.niveau == cours.niveau`). | Validation dans `InscriptionEtudiantsSerializer`, source de vérité ; la vue lui transmet le cours cible. |
+| C2 | Aucune exception n'est accordée aux enseignants ni aux administrateurs pour cette règle. | L'administrateur conserve son droit de gérer tous les cours, mais ne peut pas inscrire un étudiant d'un autre niveau. |
+| C3 | Un compte étudiant désactivé (`is_active=False`) ne peut pas être inscrit. | Contrôle dans le même sérialiseur + filtrage de la liste des étudiants disponibles. |
+| C4 | Le retrait d'un étudiant reste toujours possible, y compris pour un compte inactif ou un niveau hérité incohérent. | Le contrôle d'éligibilité ne s'applique qu'à l'ajout (`POST`), pas au retrait (`DELETE`). |
+| C5 | Un étudiant dont le niveau est vide ne voit aucun cours ni aucune séance. | Filtrage strict `niveau=utilisateur.niveau` ; le niveau est obligatoire à l'inscription et à la mise à jour du profil étudiant. |
+| C6 | Les inscriptions historiques incohérentes ne sont pas corrigées automatiquement. | Commande `python manage.py verifier_niveaux` : liste les cas, ne supprime rien. |
+| C7 | Le scan applique aussi le contrôle de niveau pour les données historiques. | Un étudiant inscrit par erreur à un cours d'un autre niveau reçoit `niveau_incompatible` (403). |
+
+## 9. Critères d'acceptation transverses
 
 Une fonctionnalité est considérée comme livrée lorsque :
 

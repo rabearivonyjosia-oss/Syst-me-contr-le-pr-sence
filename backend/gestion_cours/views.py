@@ -47,7 +47,9 @@ class CoursViewSet(viewsets.ModelViewSet):
         elif utilisateur.est_enseignant:
             requete = requete.filter(enseignant=utilisateur)
         else:
-            requete = requete.filter(etudiants=utilisateur)
+            requete = requete.filter(
+                etudiants=utilisateur, niveau=utilisateur.niveau
+            )
 
         niveau = self.request.query_params.get("niveau")
         if niveau:
@@ -80,7 +82,13 @@ class CoursViewSet(viewsets.ModelViewSet):
             inscrits = cours_cible.etudiants.all().order_by("username")
             return Response(EtudiantSerializer(inscrits, many=True).data)
 
-        serializer = InscriptionEtudiantsSerializer(data=request.data)
+        serializer = InscriptionEtudiantsSerializer(
+            data=request.data,
+            context={
+                "cours": cours_cible,
+                "verifier_eligibilite": request.method == "POST",
+            },
+        )
         serializer.is_valid(raise_exception=True)
         identifiants = serializer.validated_data["etudiant_ids"]
 
@@ -107,7 +115,9 @@ class CoursViewSet(viewsets.ModelViewSet):
         recherche = (request.query_params.get("search") or "").strip()
         deja_inscrits = cours_cible.etudiants.values_list("id", flat=True)
         requete = CustomUser.objects.filter(
-            role=CustomUser.Role.ETUDIANT
+            role=CustomUser.Role.ETUDIANT,
+            is_active=True,
+            niveau=cours_cible.niveau,
         ).exclude(id__in=deja_inscrits)
         if recherche:
             requete = requete.filter(

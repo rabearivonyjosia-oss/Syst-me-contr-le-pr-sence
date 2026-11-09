@@ -75,6 +75,15 @@ class ScanPresenceView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
 
+        if seance.cours.niveau != request.user.niveau:
+            raise ErreurMetier(
+                f"Ce cours est de niveau {seance.cours.get_niveau_display()}, "
+                f"votre niveau est "
+                f"{request.user.get_niveau_display() or 'non renseigné'}.",
+                "niveau_incompatible",
+                status.HTTP_403_FORBIDDEN,
+            )
+
         statut_seance = seance.statut()
         if statut_seance == Seance.Statut.A_VENIR:
             raise ErreurMetier(
