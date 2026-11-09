@@ -192,8 +192,10 @@ class PerimetreEtudiantTests(BaseCoursTest):
         reponse = self.client.get("/api/cours/")
 
         self.assertEqual(reponse.status_code, status.HTTP_200_OK)
-        identifiants = {item["id"] for item in reponse.json()["results"]}
+        resultats = reponse.json()["results"]
+        identifiants = {item["id"] for item in resultats}
         self.assertEqual(identifiants, {self.cours_l2.id})
+        self.assertEqual(resultats[0]["nb_seances_a_venir"], 1)
 
     def test_etudiant_ne_voit_que_les_seances_de_son_niveau(self):
         reponse = self.client.get("/api/seances/")

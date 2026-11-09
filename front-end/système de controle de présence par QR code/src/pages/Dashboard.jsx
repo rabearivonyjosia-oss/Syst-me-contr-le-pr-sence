@@ -7,9 +7,11 @@ import {
   CalendarPlus,
   ChartColumn,
   Clock,
+  GraduationCap,
   MapPin,
   Plus,
   QrCode,
+  UserRound,
   Users,
 } from 'lucide-react';
 import Page from '../components/layout/Page.jsx';
@@ -27,7 +29,7 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useRequete } from '../hooks/useRequete.js';
-import { seancesApi, statsApi } from '../services/api.js';
+import { coursApi, seancesApi, statsApi } from '../services/api.js';
 import {
   aujourdHuiIso,
   formatDateLongue,
@@ -81,6 +83,56 @@ function CarteSeance({ seance, estEtudiant }) {
   );
 }
 
+function libelleSeancesAVenir(nombre) {
+  const total = Number(nombre) || 0;
+  if (total === 0) return 'Aucune séance à venir';
+  return total === 1 ? '1 séance à venir' : `${total} séances à venir`;
+}
+
+function CarteCours({ cours }) {
+  return (
+    <li>
+      <div className="flex flex-col gap-3 rounded-app border border-slate-200 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-app bg-brand-50 text-brand-700"
+          >
+            <BookOpen className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <p className="break-words text-base font-semibold text-slate-900">
+              {cours.nom_cours}
+            </p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+              <span className="inline-flex items-center gap-1">
+                <UserRound aria-hidden="true" className="h-3.5 w-3.5" />
+                {cours.enseignant_nom || 'Enseignant non renseigné'}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <GraduationCap aria-hidden="true" className="h-3.5 w-3.5" />
+                {cours.niveau_libelle || cours.niveau}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
+                {libelleSeancesAVenir(cours.nb_seances_a_venir)}
+              </span>
+            </p>
+          </div>
+        </div>
+        <Link
+          to={`/cours/${cours.id}`}
+          aria-label={`Voir le cours ${cours.nom_cours}`}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 self-start rounded-app px-3 text-sm font-semibold text-brand-700 no-underline hover:bg-brand-50 sm:self-auto"
+        >
+          Voir le cours
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Link>
+      </div>
+    </li>
+  );
+}
+
 function Dashboard() {
   const { utilisateur, estEtudiant, estGestionnaire } = useAuth();
   const navigate = useNavigate();
@@ -88,12 +140,21 @@ function Dashboard() {
   usePageTitle('Accueil');
 
   const charger = useCallback(async () => {
-    const [stats, liste] = await Promise.all([
+    const [stats, liste, mesCours] = await Promise.all([
       statsApi.get(),
       seancesApi.list({ page_size: 100, ordering: 'date_seance,heure_debut' }),
+      estEtudiant ? coursApi.list({ page_size: 5 }) : Promise.resolve(null),
     ]);
-    return { stats, seances: liste.results ?? [] };
-  }, []);
+    const listeCours = Array.isArray(mesCours)
+      ? mesCours
+      : mesCours?.results ?? [];
+    return {
+      stats,
+      seances: liste.results ?? [],
+      cours: listeCours,
+      totalCours: mesCours?.count ?? listeCours.length,
+    };
+  }, [estEtudiant]);
 
   const { donnees, chargement, erreur, recharger } = useRequete(charger);
 
@@ -104,6 +165,9 @@ function Dashboard() {
     .filter((seance) => seance.statut === 'A_VENIR')
     .slice(0, 4);
   const resume = donnees?.stats?.resume;
+  const coursEtudiant = donnees?.cours ?? [];
+  const totalCours = donnees?.totalCours ?? coursEtudiant.length;
+  const coursAffiches = coursEtudiant.slice(0, 5);
   const prenom = utilisateur?.first_name || utilisateur?.username || '';
 
   return (
@@ -135,6 +199,10 @@ function Dashboard() {
               <SkeletonCarte key={index} />
             ))}
           </div>
+          <div className="space-y-3" role="status" aria-label="Chargement de vos cours">
+            <SkeletonCarte className="h-20" />
+            <SkeletonCarte className="h-20" />
+          </div>
           <SkeletonCarte className="h-64" />
         </>
       )}
@@ -154,12 +222,18 @@ function Dashboard() {
               Indicateurs clés
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard
-                titre={estEtudiant ? 'Mes cours' : 'Cours'}
-                valeur={resume.nb_cours}
-                icone={BookOpen}
-                description="Cours accessibles"
-              />
+              <Link
+                to="/cours"
+                aria-label={estEtudiant ? 'Voir mes cours' : 'Voir les cours'}
+                className="block rounded-app"
+              >
+                <StatCard
+                  titre={estEtudiant ? 'Mes cours' : 'Cours'}
+                  valeur={resume.nb_cours}
+                  icone={BookOpen}
+                  description="Cours accessibles"
+                />
+              </Link>
               <StatCard
                 titre="Séances"
                 valeur={resume.nb_seances}
@@ -191,6 +265,41 @@ function Dashboard() {
               )}
             </div>
           </section>
+
+          {estEtudiant && (
+            <section aria-labelledby="mes-cours-titre" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  id="mes-cours-titre"
+                  className="text-xl font-bold text-slate-900"
+                >
+                  Mes cours
+                </h2>
+                {totalCours > coursAffiches.length && (
+                  <Link
+                    to="/cours"
+                    className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700"
+                  >
+                    Voir tous mes cours
+                  </Link>
+                )}
+              </div>
+
+              {coursAffiches.length === 0 ? (
+                <EmptyState
+                  icon={BookOpen}
+                  title="Aucun cours pour l’instant"
+                  description="Vous n’êtes inscrit à aucun cours. Contactez votre enseignant ou l’administration."
+                />
+              ) : (
+                <ul className="space-y-3">
+                  {coursAffiches.map((cours) => (
+                    <CarteCours key={cours.id} cours={cours} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <section aria-labelledby="aujourdhui-titre" className="space-y-3 lg:col-span-2">

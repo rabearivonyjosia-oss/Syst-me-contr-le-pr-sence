@@ -198,6 +198,15 @@ périmètre**.
 | C6 | Les inscriptions historiques incohérentes ne sont pas corrigées automatiquement. | Commande `python manage.py verifier_niveaux` : liste les cas, ne supprime rien. |
 | C7 | Le scan applique aussi le contrôle de niveau pour les données historiques. | Un étudiant inscrit par erreur à un cours d'un autre niveau reçoit `niveau_incompatible` (403). |
 
+### 8.2 Tableau de bord étudiant et QR codes
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| C8 | Le tableau de bord étudiant affiche au plus 5 cours, puis un lien « Voir tous mes cours ». | `GET /api/cours/?page_size=5` ; le champ `count` de la pagination DRF détermine si la liste est tronquée. |
+| C9 | Le nombre de séances à venir est calculé par le serveur. | Champ `nb_seances_a_venir` ajouté à `CoursSerializer` (même logique que le filtre `a_venir` des séances). |
+| C10 | Le compteur « Mes cours » est un lien vers `/cours`. | Le lien porte un libellé accessible ; la carte existante n'est pas dupliquée. |
+| C11 | Les QR codes ne sont pas des images serveur. | `QrSeance` utilise `qrcode.react` avec `qr_payload` (`PQR:<id>:<token>`) renvoyé par l'API ; aucun `MEDIA_URL`, fichier, base64 ou appel CORS supplémentaire n'est impliqué. Le diagnostic conclut qu'il n'y a pas de correctif média à appliquer. |
+
 ## 9. Critères d'acceptation transverses
 
 Une fonctionnalité est considérée comme livrée lorsque :

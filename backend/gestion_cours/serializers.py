@@ -1,6 +1,8 @@
 """S\u00e9rialiseurs des cours et des inscriptions."""
 
 from django.contrib.auth import get_user_model
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import cours
@@ -32,6 +34,7 @@ class CoursSerializer(serializers.ModelSerializer):
     niveau_libelle = serializers.CharField(source="get_niveau_display", read_only=True)
     nb_etudiants = serializers.SerializerMethodField()
     nb_seances = serializers.SerializerMethodField()
+    nb_seances_a_venir = serializers.SerializerMethodField()
     enseignant_id = serializers.PrimaryKeyRelatedField(
         source="enseignant",
         queryset=Utilisateur.objects.filter(role=Utilisateur.Role.ENSEIGNANT),
@@ -51,6 +54,7 @@ class CoursSerializer(serializers.ModelSerializer):
             "enseignant_id",
             "nb_etudiants",
             "nb_seances",
+            "nb_seances_a_venir",
             "date_creation",
         ]
         read_only_fields = ["id", "enseignant", "enseignant_nom", "date_creation"]
@@ -60,6 +64,13 @@ class CoursSerializer(serializers.ModelSerializer):
 
     def get_nb_seances(self, obj):
         return obj.seances.count()
+
+    def get_nb_seances_a_venir(self, obj):
+        maintenant = timezone.localtime()
+        return obj.seances.filter(
+            Q(date_seance__gt=maintenant.date())
+            | Q(date_seance=maintenant.date(), heure_fin__gt=maintenant.time())
+        ).count()
 
     def validate_nom_cours(self, valeur):
         valeur = " ".join((valeur or "").split())
