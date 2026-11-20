@@ -161,7 +161,7 @@ CORS_ALLOW_CREDENTIALS = False
 
 # --- Internationalisation --------------------------------------------------
 LANGUAGE_CODE = "fr-fr"
-TIME_ZONE = config("DJANGO_TIME_ZONE", default="Africa/Dakar")
+TIME_ZONE = config("DJANGO_TIME_ZONE", default="Indian/Antananarivo")
 USE_I18N = True
 USE_TZ = True
 
