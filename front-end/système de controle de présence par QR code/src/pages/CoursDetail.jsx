@@ -11,7 +11,6 @@ import {
   Plus,
   Search,
   Trash2,
-  UserPlus,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -46,86 +45,47 @@ import {
 import { TYPES_SEANCE } from '../utils/constants.js';
 import { formatDate, formatPlage } from '../utils/format.js';
 
-/** Inscriptions : liste des inscrits et ajout d'étudiants disponibles. */
-function GestionInscriptions({ coursId, onModifie }) {
-  const { succes, erreur: notifierErreur } = useToast();
+/** Étudiants actifs du niveau : lecture seule, recherche et tri alphabétique. */
+function EtudiantsDuNiveau({ coursId, niveauLibelle }) {
   const [recherche, setRecherche] = useState('');
-  const [rechercheAppliquee, setRechercheAppliquee] = useState('');
-  const [ajoutEnCours, setAjoutEnCours] = useState(null);
-  const [retrait, setRetrait] = useState(null);
-  const [retraitEnCours, setRetraitEnCours] = useState(false);
-
-  const charger = useCallback(async () => {
-    const [inscrits, disponibles] = await Promise.all([
-      coursApi.etudiants(coursId),
-      coursApi.etudiantsDisponibles(coursId, rechercheAppliquee),
-    ]);
-    return { inscrits, disponibles };
-  }, [coursId, rechercheAppliquee]);
-
+  const charger = useCallback(() => coursApi.etudiants(coursId), [coursId]);
   const { donnees, chargement, erreur, recharger } = useRequete(charger);
 
-  const inscrits = donnees?.inscrits ?? [];
-  const disponibles = donnees?.disponibles ?? [];
-
-  const rechercher = (event) => {
-    event.preventDefault();
-    setRechercheAppliquee(recherche.trim());
-    recharger();
-  };
-
-  const ajouter = async (etudiant) => {
-    setAjoutEnCours(etudiant.id);
-    try {
-      await coursApi.inscrire(coursId, [etudiant.id]);
-      succes(`${etudiant.nom_complet || etudiant.username} a été inscrit au cours.`);
-      recharger();
-      onModifie();
-    } catch (probleme) {
-      notifierErreur(
-        messageDepuisErreur(
-          probleme,
-          'Impossible d’inscrire cet étudiant. Réessayez dans un instant.',
-        ),
-      );
-    } finally {
-      setAjoutEnCours(null);
-    }
-  };
-
-  const retirer = async () => {
-    if (!retrait) return;
-    setRetraitEnCours(true);
-    try {
-      await coursApi.desinscrire(coursId, [retrait.id]);
-      succes(`${retrait.nom_complet || retrait.username} a été retiré du cours.`);
-      setRetrait(null);
-      recharger();
-      onModifie();
-    } catch (probleme) {
-      notifierErreur(
-        messageDepuisErreur(
-          probleme,
-          'Impossible de retirer cet étudiant. Réessayez dans un instant.',
-        ),
-      );
-    } finally {
-      setRetraitEnCours(false);
-    }
-  };
+  const etudiants = useMemo(() => {
+    const liste = Array.isArray(donnees) ? [...donnees] : [];
+    liste.sort((a, b) =>
+      (a.nom_complet || a.username || '').localeCompare(
+        b.nom_complet || b.username || '',
+        'fr',
+        { sensitivity: 'base' },
+      ),
+    );
+    const terme = recherche.trim().toLocaleLowerCase('fr');
+    if (!terme) return liste;
+    return liste.filter((etudiant) =>
+      [etudiant.nom_complet, etudiant.username, etudiant.email, etudiant.num_matricule]
+        .filter(Boolean)
+        .some((valeur) => String(valeur).toLocaleLowerCase('fr').includes(terme)),
+    );
+  }, [donnees, recherche]);
 
   return (
     <Card>
       <CardHeader
-        title="Étudiants inscrits"
-        description="Les étudiants inscrits peuvent scanner le QR code des séances de ce cours."
-        action={<Badge variant="info">{inscrits.length} inscrit{inscrits.length > 1 ? 's' : ''}</Badge>}
+        title={`Étudiants du niveau ${niveauLibelle || ''}`.trim()}
+        description="Tous les étudiants actifs de ce niveau ont accès à ce cours automatiquement."
+        action={
+          <Badge variant="info">
+            {Array.isArray(donnees) ? donnees.length : 0} étudiant
+            {(Array.isArray(donnees) ? donnees.length : 0) > 1 ? 's' : ''}
+          </Badge>
+        }
       />
 
-      <CardBody className="space-y-6">
+      <CardBody className="space-y-4">
         {erreur && (
           <ErrorState
-            titre="Impossible de charger les inscriptions"
+            titre="Impossible de charger les étudiants du niveau"
             erreur={erreur}
             onRetry={recharger}
           />
@@ -133,133 +93,67 @@ function GestionInscriptions({ coursId, onModifie }) {
 
         {!erreur && (
           <>
-            <section aria-labelledby="inscrits-titre" className="space-y-3">
-              <h3 id="inscrits-titre" className="text-lg font-bold text-slate-900">
-                Inscrits au cours
-              </h3>
-              {chargement ? (
-                <p className="text-sm text-slate-600" role="status">
-                  Chargement des étudiants…
-                </p>
-              ) : inscrits.length === 0 ? (
-                <p className="rounded-app border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-600">
-                  Aucun étudiant n’est encore inscrit. Ajoutez-en depuis la liste ci-dessous.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-200 rounded-app border border-slate-200">
-                  {inscrits.map((etudiant) => (
-                    <li
-                      key={etudiant.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-900">
-                          {etudiant.nom_complet || etudiant.username}
-                        </p>
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-600">
-                          <span className="inline-flex items-center gap-1">
-                            <Mail aria-hidden="true" className="h-3.5 w-3.5" />
-                            {etudiant.email}
-                          </span>
-                          {etudiant.num_matricule && (
-                            <span>Matricule {etudiant.num_matricule}</span>
-                          )}
-                          {etudiant.niveau_libelle && <span>{etudiant.niveau_libelle}</span>}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-danger-700 hover:bg-danger-50"
-                        onClick={() => setRetrait(etudiant)}
-                        aria-label={`Retirer ${etudiant.nom_complet || etudiant.username} du cours`}
-                      >
-                        <Trash2 aria-hidden="true" className="h-4 w-4" />
-                        Retirer
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <Input
+              id="recherche-etudiants-niveau"
+              label="Rechercher un étudiant"
+              type="search"
+              value={recherche}
+              onChange={(event) => setRecherche(event.target.value)}
+              placeholder="Nom, prénom, email ou matricule"
+              leadingIcon={Search}
+              className="w-full sm:max-w-md"
+            />
 
-            <section aria-labelledby="ajout-titre" className="space-y-3">
-              <h3 id="ajout-titre" className="text-lg font-bold text-slate-900">
-                Ajouter un étudiant
-              </h3>
-              <form onSubmit={rechercher} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <Input
-                  id="recherche-etudiant"
-                  label="Rechercher un étudiant"
-                  type="search"
-                  value={recherche}
-                  onChange={(event) => setRecherche(event.target.value)}
-                  placeholder="Nom, email ou matricule"
-                  leadingIcon={Search}
-                  className="w-full sm:max-w-md"
-                />
-                <Button type="submit" variant="secondary">
-                  Rechercher
-                </Button>
-              </form>
-
-              {disponibles.length === 0 ? (
-                <p className="rounded-app border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600">
-                  {rechercheAppliquee
-                    ? 'Aucun étudiant disponible ne correspond à cette recherche.'
-                    : 'Tous les étudiants disponibles sont déjà inscrits à ce cours.'}
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-200 rounded-app border border-slate-200">
-                  {disponibles.map((etudiant) => (
-                    <li
-                      key={etudiant.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900">
-                          {etudiant.nom_complet || etudiant.username}
-                        </p>
-                        <p className="text-sm text-slate-600">
-                          {etudiant.email}
-                          {etudiant.num_matricule ? ` · ${etudiant.num_matricule}` : ''}
-                        </p>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        loading={ajoutEnCours === etudiant.id}
-                        onClick={() => ajouter(etudiant)}
-                        aria-label={`Inscrire ${etudiant.nom_complet || etudiant.username}`}
-                      >
-                        <UserPlus aria-hidden="true" className="h-4 w-4" />
-                        Inscrire
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="text-sm text-slate-600">
-                La liste est limitée aux 100 premiers résultats. Affinez la recherche si besoin.
+            {chargement ? (
+              <p className="text-sm text-slate-600" role="status">
+                Chargement des étudiants…
               </p>
-            </section>
+            ) : etudiants.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="Aucun étudiant actif dans ce niveau"
+                description={
+                  recherche
+                    ? 'Aucun étudiant ne correspond à cette recherche.'
+                    : 'Les comptes étudiants actifs de ce niveau auront automatiquement accès au cours.'
+                }
+                action={
+                  recherche ? (
+                    <Button variant="secondary" onClick={() => setRecherche('')}>
+                      Effacer la recherche
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <ul className="divide-y divide-slate-200 rounded-app border border-slate-200">
+                {etudiants.map((etudiant) => (
+                  <li
+                    key={etudiant.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">
+                        {etudiant.nom_complet || etudiant.username}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-600">
+                        <span className="inline-flex items-center gap-1">
+                          <Mail aria-hidden="true" className="h-3.5 w-3.5" />
+                          {etudiant.email}
+                        </span>
+                        {etudiant.num_matricule && (
+                          <span>Matricule {etudiant.num_matricule}</span>
+                        )}
+                      </p>
+                    </div>
+                    <Badge variant="success">Accès automatique</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </CardBody>
-
-      <ConfirmDialog
-        open={Boolean(retrait)}
-        titre="Retirer cet étudiant ?"
-        description={
-          retrait
-            ? `${retrait.nom_complet || retrait.username} ne pourra plus scanner les séances de ce cours. Ses présences déjà enregistrées sont conservées.`
-            : ''
-        }
-        libelleConfirmer="Retirer du cours"
-        onConfirmer={retirer}
-        onAnnuler={() => setRetrait(null)}
-        chargement={retraitEnCours}
-      />
     </Card>
   );
 }
@@ -414,7 +308,7 @@ function CoursDetail() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-sm font-semibold text-slate-600">Étudiants inscrits</p>
+          <p className="text-sm font-semibold text-slate-600">Étudiants du niveau</p>
           <p className="mt-1 flex items-center gap-2 text-2xl font-bold tabular-nums text-slate-900">
             <Users aria-hidden="true" className="h-6 w-6 text-brand-700" />
             {cours.nb_etudiants}
@@ -497,14 +391,17 @@ function CoursDetail() {
       </section>
 
       {estGestionnaire && estProprietaire && (
-        <GestionInscriptions coursId={cours.id} onModifie={recharger} />
+        <EtudiantsDuNiveau
+          coursId={cours.id}
+          niveauLibelle={cours.niveau_libelle || cours.niveau}
+        />
       )}
 
       {!estGestionnaire && (
         <Card>
           <CardHeader
-            title="Votre inscription"
-            description="Vous êtes inscrit à ce cours : vous pouvez scanner le QR code pendant les séances."
+            title="Votre accès au cours"
+            description="Votre compte est actif et votre niveau correspond à ce cours : vous pouvez scanner le QR code pendant les séances."
           />
           <CardBody className="flex items-center gap-3 text-sm text-slate-700">
             <UserRound aria-hidden="true" className="h-5 w-5 text-brand-700" />

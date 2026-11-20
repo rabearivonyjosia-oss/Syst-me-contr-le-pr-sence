@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from core.exceptions import ErreurMetier
 from core.permissions import EstEtudiant
 from gestion_seance.models import Seance
+from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
 from .models import Presence
 from .serializers import PresenceSerializer, ScanSerializer
@@ -67,18 +68,20 @@ class ScanPresenceView(APIView):
                     "qr_invalide",
                 )
 
-        if not seance.cours.etudiants.filter(id=request.user.id).exists():
+        if not request.user.is_active:
             raise ErreurMetier(
-                "Vous n'êtes pas inscrit au cours de cette séance. "
-                "Contactez votre enseignant pour être ajouté.",
-                "non_inscrit",
+                "Votre compte est désactivé : le scan n'est pas autorisé.",
+                "compte_inactif",
                 status.HTTP_403_FORBIDDEN,
             )
 
-        if seance.cours.niveau != request.user.niveau:
+        # Source de vérité unique : étudiants actifs du niveau du cours.
+        if not etudiants_actifs_du_niveau(seance.cours.niveau).filter(
+            id=request.user.id
+        ).exists():
             raise ErreurMetier(
-                f"Ce cours est de niveau {seance.cours.get_niveau_display()}, "
-                f"votre niveau est "
+                f"Ce cours est réservé aux étudiants actifs de niveau "
+                f"{seance.cours.get_niveau_display()}. Votre niveau est "
                 f"{request.user.get_niveau_display() or 'non renseigné'}.",
                 "niveau_incompatible",
                 status.HTTP_403_FORBIDDEN,

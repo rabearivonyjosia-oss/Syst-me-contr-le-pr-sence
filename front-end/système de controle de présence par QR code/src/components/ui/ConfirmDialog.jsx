@@ -1,7 +1,7 @@
 import Button from './Button.jsx';
 import Modal from './Modal.jsx';
 
-/** Confirmation avant action irréversible (suppression, désinscription...). */
+/** Confirmation avant une action importante (suppression, correction...). */
 function ConfirmDialog({
   open,
   titre = 'Confirmer l’action',

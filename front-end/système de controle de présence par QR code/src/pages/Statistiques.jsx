@@ -484,8 +484,8 @@ function Statistiques() {
                 <CardBody className="space-y-1 text-sm text-slate-700">
                   <p>
                     Le taux de présence correspond aux présences enregistrées divisées
-                    par le nombre de places attendues (une par étudiant inscrit et par
-                    séance de la période).
+                    par le nombre de places attendues (une par étudiant actif du niveau
+                    et par séance de la période).
                   </p>
                   <p>
                     Une justification réduit le nombre d’absences non justifiées mais

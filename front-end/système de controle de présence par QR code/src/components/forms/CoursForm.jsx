@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, Input, Select } from '../ui/index.js';
+import { useRef, useState } from 'react';
+import { Button, ConfirmDialog, Input, Select } from '../ui/index.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import {
   champsDepuisErreur,
@@ -13,7 +13,7 @@ const VALEURS_INITIALES = { nom_cours: '', niveau: '', enseignant_id: '' };
 
 /** Formulaire partagé de création / modification d'un cours. */
 function CoursForm({ cours, enseignants = [], estAdmin, onFermer, onReussi }) {
-  const { succes } = useToast();
+  const { succes, erreur: notifierErreur } = useToast();
   const [valeurs, setValeurs] = useState(() => ({
     nom_cours: cours?.nom_cours ?? VALEURS_INITIALES.nom_cours,
     niveau: cours?.niveau ?? VALEURS_INITIALES.niveau,
@@ -23,6 +23,32 @@ function CoursForm({ cours, enseignants = [], estAdmin, onFermer, onReussi }) {
   const [erreurs, setErreurs] = useState({});
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [impact, setImpact] = useState(null);
+  const resoluteurImpact = useRef(null);
+
+  const demanderConfirmationNiveau = async (niveau) => {
+    try {
+      const details = await coursApi.impactNiveau(cours.id, niveau);
+      return await new Promise((resoudre) => {
+        resoluteurImpact.current = resoudre;
+        setImpact(details);
+      });
+    } catch (probleme) {
+      notifierErreur(
+        messageDepuisErreur(
+          probleme,
+          'Impossible de vérifier l’impact du changement de niveau. Réessayez.',
+        ),
+      );
+      return false;
+    }
+  };
+
+  const repondreImpact = (accepte) => {
+    resoluteurImpact.current?.(accepte);
+    resoluteurImpact.current = null;
+    setImpact(null);
+  };
 
   const modifier = (champ) => (event) => {
     setValeurs((actuelles) => ({ ...actuelles, [champ]: event.target.value }));
@@ -46,6 +72,10 @@ function CoursForm({ cours, enseignants = [], estAdmin, onFermer, onReussi }) {
 
     setEnvoi(true);
     try {
+      if (cours && valeurs.niveau !== cours.niveau) {
+        const accepte = await demanderConfirmationNiveau(valeurs.niveau);
+        if (!accepte) return;
+      }
       if (cours) {
         await coursApi.update(cours.id, charge);
         succes('Le cours a été modifié.');
@@ -135,6 +165,21 @@ function CoursForm({ cours, enseignants = [], estAdmin, onFermer, onReussi }) {
           {cours ? 'Enregistrer les modifications' : 'Créer le cours'}
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(impact)}
+        titre="Changer le niveau du cours ?"
+        description={
+          impact
+            ? `Le cours passe de ${impact.libelle_actuel} à ${impact.libelle_futur}. Le nombre d’étudiants ayant accès passe de ${impact.actuels} à ${impact.futurs}. Les étudiants actifs du nouveau niveau pourront immédiatement scanner les séances.`
+            : ''
+        }
+        libelleConfirmer="Changer le niveau"
+        danger={false}
+        confirmerVariant="primary"
+        onConfirmer={() => repondreImpact(true)}
+        onAnnuler={() => repondreImpact(false)}
+      />
     </form>
   );
 }

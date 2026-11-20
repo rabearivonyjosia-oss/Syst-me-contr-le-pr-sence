@@ -13,6 +13,7 @@ from core.exceptions import ErreurMetier
 from core.permissions import EstGestionnaire
 from gestion_presence.models import Presence
 from gestion_presence.serializers import PresenceSerializer
+from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
 from .models import Seance
 from .serializers import (
@@ -55,10 +56,11 @@ class SeanceViewSet(viewsets.ModelViewSet):
             pass
         elif utilisateur.est_enseignant:
             requete = requete.filter(cours__enseignant=utilisateur)
+        elif utilisateur.is_active:
+            # Accès automatique par niveau : aucun rattachement manuel.
+            requete = requete.filter(cours__niveau=utilisateur.niveau)
         else:
-            requete = requete.filter(
-                cours__etudiants=utilisateur, cours__niveau=utilisateur.niveau
-            )
+            requete = requete.none()
 
         params = self.request.query_params
         cours_id = params.get("cours")
@@ -207,7 +209,9 @@ class SeanceViewSet(viewsets.ModelViewSet):
         if request.method == "POST":
             return self._corriger_presence(request, seance)
 
-        etudiants = seance.cours.etudiants.all().order_by("username")
+        etudiants = etudiants_actifs_du_niveau(seance.cours.niveau).order_by(
+            "last_name", "first_name", "username"
+        )
         presences = {
             presence.etudiant_id: presence
             for presence in seance.presences.select_related("etudiant").all()
@@ -267,10 +271,12 @@ class SeanceViewSet(viewsets.ModelViewSet):
         donnees = serializer.validated_data
         etudiant_id = donnees["etudiant"]
 
-        if not seance.cours.etudiants.filter(id=etudiant_id).exists():
+        if not etudiants_actifs_du_niveau(seance.cours.niveau).filter(
+            id=etudiant_id
+        ).exists():
             raise ErreurMetier(
-                "Cet \u00e9tudiant n'est pas inscrit au cours de cette s\u00e9ance.",
-                "etudiant_non_inscrit",
+                "Cet \u00e9tudiant n'est pas un \u00e9tudiant actif du niveau de ce cours.",
+                "etudiant_hors_niveau",
                 status.HTTP_400_BAD_REQUEST,
             )
 

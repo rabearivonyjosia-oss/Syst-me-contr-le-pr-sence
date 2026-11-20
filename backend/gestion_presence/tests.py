@@ -172,18 +172,20 @@ class CoursTests(BaseAPITest):
         # Le cours d'un autre enseignant est invisible dans son périmètre : 404.
         self.assertEqual(reponse.status_code, 404)
 
-    def test_inscription_des_etudiants(self):
+    def test_acces_automatique_des_etudiants_du_niveau(self):
         cours_cible = cours.objects.create(
             nom_cours="Web", niveau="L2", enseignant=self.enseignant
         )
+        self.connecter(self.etudiant)
+
+        detail = self.client.get(f"/api/cours/{cours_cible.id}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["nb_etudiants"], 1)
+
         self.connecter(self.enseignant)
-        reponse = self.client.post(
-            f"/api/cours/{cours_cible.id}/etudiants/",
-            data=json.dumps({"etudiant_ids": [self.etudiant.id]}),
-            content_type="application/json",
-        )
-        self.assertEqual(reponse.status_code, 200, reponse.content)
-        self.assertTrue(cours_cible.etudiants.filter(id=self.etudiant.id).exists())
+        liste = self.client.get(f"/api/cours/{cours_cible.id}/etudiants/")
+        self.assertEqual(liste.status_code, 200)
+        self.assertEqual([item["id"] for item in liste.json()], [self.etudiant.id])
 
 
 class SeanceTests(BaseAPITest):
@@ -270,7 +272,6 @@ class ParcoursPresenceTests(BaseAPITest):
         self.cours = cours.objects.create(
             nom_cours="Web", niveau="L2", enseignant=self.enseignant
         )
-        self.cours.etudiants.add(self.etudiant)
         maintenant = timezone.localtime()
         self.seance = Seance.objects.create(
             cours=self.cours,
@@ -328,7 +329,7 @@ class ParcoursPresenceTests(BaseAPITest):
         self.assertEqual(second.json()["code"], "deja_present")
         self.assertEqual(Presence.objects.count(), 1)
 
-    def test_etudiant_non_inscrit_refuse(self):
+    def test_etudiant_d_un_autre_niveau_refuse(self):
         payload = self.generer_qr()
         self.connecter(self.externe)
         reponse = self.client.post(
@@ -337,7 +338,20 @@ class ParcoursPresenceTests(BaseAPITest):
             content_type="application/json",
         )
         self.assertEqual(reponse.status_code, 403)
-        self.assertEqual(reponse.json()["code"], "non_inscrit")
+        self.assertEqual(reponse.json()["code"], "niveau_incompatible")
+
+    def test_compte_inactif_refuse(self):
+        payload = self.generer_qr()
+        self.etudiant.is_active = False
+        self.etudiant.save(update_fields=["is_active"])
+        self.connecter(self.etudiant)
+        reponse = self.client.post(
+            "/api/presences/scan/",
+            data=json.dumps({"token": payload}),
+            content_type="application/json",
+        )
+        self.assertEqual(reponse.status_code, 403)
+        self.assertEqual(reponse.json()["code"], "compte_inactif")
 
     def test_qr_expire(self):
         self.seance.token_qr = "jeton-expire"

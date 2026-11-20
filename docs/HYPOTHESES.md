@@ -207,6 +207,18 @@ périmètre**.
 | C10 | Le compteur « Mes cours » est un lien vers `/cours`. | Le lien porte un libellé accessible ; la carte existante n'est pas dupliquée. |
 | C11 | Les QR codes ne sont pas des images serveur. | `QrSeance` utilise `qrcode.react` avec `qr_payload` (`PQR:<id>:<token>`) renvoyé par l'API ; aucun `MEDIA_URL`, fichier, base64 ou appel CORS supplémentaire n'est impliqué. Le diagnostic conclut qu'il n'y a pas de correctif média à appliquer. |
 
+### 8.3 Accès automatique par niveau (novembre 2026)
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| R1 | La source de vérité des étudiants d'un cours est l'ensemble des comptes **actifs** dont `niveau == cours.niveau`. | Une seule fonction `etudiants_actifs_du_niveau()` dans `gestion_utilisateur/annuaire.py`, réutilisée par les cours, séances, scan, statistiques, exports et le seed. |
+| R2 | La table many-to-many `cours.etudiants` est conservée **sans migration destructrice**. | Aucune donnée n'est supprimée ; le champ est masqué dans l'admin, ignoré par toutes les vues. La commande `verifier_niveaux` ne fait que signaler d'anciennes incohérences. |
+| R3 | Les endpoints d'inscription manuelle au cours sont supprimés. | `POST`/`DELETE /api/cours/{id}/etudiants/` renvoient 405 (route de lecture seule) et `/etudiants/disponibles/` renvoie 404. `/api/auth/register/` reste un endpoint de **création de compte**, pas d'inscription à un cours. |
+| R4 | Un cours d'un autre niveau est une ressource inexistante pour l'étudiant. | Les querysets filtrent sur `cours__niveau`, donc 404 (et non 403), y compris pour un lien M2M historique. |
+| R5 | Le changement de niveau d'un cours est autorisé et immédiat. | `GET /api/cours/{id}/impact-niveau/?niveau=X` fournit les compteurs avant/après ; le formulaire demande confirmation avant d'enregistrer. |
+| R6 | Un compte étudiant désactivé est exclu du cours, du scan et de la feuille. | Filtre `is_active=True` dans la source de vérité ; le scan renvoie `compte_inactif` (403). |
+| R7 | Le fuseau de référence est `Indian/Antananarivo` (`settings.TIME_ZONE`, `USE_TZ=True`). | Tous les calculs passent par `timezone.now()` / `timezone.localtime()`. `.env.example` mentionne encore `Africa/Dakar` : valeur historique non utilisée par défaut, à corriger lors d'une configuration explicite par établissement. |
+
 ## 9. Critères d'acceptation transverses
 
 Une fonctionnalité est considérée comme livrée lorsque :

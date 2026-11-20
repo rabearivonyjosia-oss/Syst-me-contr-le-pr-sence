@@ -210,25 +210,15 @@ export const coursApi = {
   async remove(id) {
     await apiClient.delete(`/api/cours/${id}/`);
   },
+  /** Étudiants actifs du niveau du cours (lecture seule). */
   async etudiants(id) {
     const { data } = await apiClient.get(`/api/cours/${id}/etudiants/`);
     return data;
   },
-  async etudiantsDisponibles(id, recherche = '') {
-    const { data } = await apiClient.get(`/api/cours/${id}/etudiants/disponibles/`, {
-      params: recherche ? { search: recherche } : {},
-    });
-    return data;
-  },
-  async inscrire(id, etudiantIds) {
-    const { data } = await apiClient.post(`/api/cours/${id}/etudiants/`, {
-      etudiant_ids: etudiantIds,
-    });
-    return data;
-  },
-  async desinscrire(id, etudiantIds) {
-    const { data } = await apiClient.delete(`/api/cours/${id}/etudiants/`, {
-      data: { etudiant_ids: etudiantIds },
+  /** Compteurs avant un changement de niveau, pour la confirmation. */
+  async impactNiveau(id, niveau) {
+    const { data } = await apiClient.get(`/api/cours/${id}/impact-niveau/`, {
+      params: { niveau },
     });
     return data;
   },

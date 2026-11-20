@@ -289,7 +289,7 @@ function Dashboard() {
                 <EmptyState
                   icon={BookOpen}
                   title="Aucun cours pour l’instant"
-                  description="Vous n’êtes inscrit à aucun cours. Contactez votre enseignant ou l’administration."
+                  description="Aucun cours n’est encore planifié pour votre niveau. Contactez votre enseignant ou l’administration."
                 />
               ) : (
                 <ul className="space-y-3">

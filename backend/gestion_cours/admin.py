@@ -10,6 +10,8 @@ class CoursAdmin(admin.ModelAdmin):
     list_display = ("nom_cours", "niveau", "enseignant", "date_creation")
     list_filter = ("niveau",)
     search_fields = ("nom_cours", "enseignant__username", "enseignant__email")
-    filter_horizontal = ("etudiants",)
+    # L'ancien champ M2M `etudiants` reste en base (migration sûre) mais n'est
+    # plus éditable : l'accès est déterminé par le niveau des comptes actifs.
+    exclude = ("etudiants",)
     autocomplete_fields = ("enseignant",)
     list_select_related = ("enseignant",)

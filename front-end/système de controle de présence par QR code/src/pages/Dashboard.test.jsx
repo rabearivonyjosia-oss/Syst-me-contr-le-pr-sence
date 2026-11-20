@@ -102,7 +102,7 @@ describe('Dashboard étudiant', () => {
 
     expect(
       await screen.findByText(
-        'Vous n’êtes inscrit à aucun cours. Contactez votre enseignant ou l’administration.',
+        'Aucun cours n’est encore planifié pour votre niveau. Contactez votre enseignant ou l’administration.',
       ),
     ).toBeInTheDocument();
   });

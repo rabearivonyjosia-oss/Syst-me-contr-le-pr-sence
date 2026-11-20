@@ -1,4 +1,4 @@
-"""Tests des règles d'inscription et de cohérence des niveaux."""
+"""Tests de l'accès automatique aux cours par niveau (plus d'inscription manuelle)."""
 
 import json
 from datetime import time, timedelta
@@ -33,19 +33,10 @@ class BaseCoursTest(APITestCase):
     def connecter(self, utilisateur):
         self.client.force_authenticate(user=utilisateur)
 
-    def inscrire(self, identifiants):
-        return self.client.post(
-            f"/api/cours/{self.cours_cible.id}/etudiants/",
-            data=json.dumps({"etudiant_ids": identifiants}),
-            content_type="application/json",
-        )
 
-
-class InscriptionNiveauTests(BaseCoursTest):
+class AccesAutomatiqueNiveauTests(BaseCoursTest):
     def setUp(self):
-        self.enseignant = self.creer_utilisateur(
-            "enseignant@test.local", "ENSEIGNANT"
-        )
+        self.enseignant = self.creer_utilisateur("enseignant@test.local", "ENSEIGNANT")
         self.autre_enseignant = self.creer_utilisateur(
             "autre.enseignant@test.local", "ENSEIGNANT"
         )
@@ -69,107 +60,77 @@ class InscriptionNiveauTests(BaseCoursTest):
         )
         self.connecter(self.enseignant)
 
-    def test_inscription_valide_meme_niveau(self):
-        reponse = self.inscrire([self.etudiant_l2.id])
-
-        self.assertEqual(reponse.status_code, status.HTTP_200_OK, reponse.content)
-        self.assertTrue(
-            self.cours_cible.etudiants.filter(id=self.etudiant_l2.id).exists()
-        )
-
-    def test_inscription_refusee_mauvais_niveau(self):
-        reponse = self.inscrire([self.etudiant_l3.id])
-
-        self.assertEqual(reponse.status_code, status.HTTP_400_BAD_REQUEST)
-        messages = " ".join(reponse.json()["errors"]["etudiant_ids"])
-        self.assertIn("Licence 3", messages)
-        self.assertIn("niveau Licence 2", messages)
-        self.assertFalse(
-            self.cours_cible.etudiants.filter(id=self.etudiant_l3.id).exists()
-        )
-
-    def test_inscription_refusee_mauvais_role(self):
-        reponse = self.inscrire([self.autre_enseignant.id])
-
-        self.assertEqual(reponse.status_code, status.HTTP_400_BAD_REQUEST)
-        messages = " ".join(reponse.json()["errors"]["etudiant_ids"])
-        self.assertIn("n'est pas un compte étudiant", messages)
-
-    def test_inscription_refusee_compte_inactif(self):
-        reponse = self.inscrire([self.inactif.id])
-
-        self.assertEqual(reponse.status_code, status.HTTP_400_BAD_REQUEST)
-        messages = " ".join(reponse.json()["errors"]["etudiant_ids"])
-        self.assertIn("désactivé", messages)
-        self.assertFalse(
-            self.cours_cible.etudiants.filter(id=self.inactif.id).exists()
-        )
-
-    def test_admin_ne_contourne_pas_la_regle_de_niveau(self):
-        self.connecter(self.admin)
-        reponse = self.inscrire([self.etudiant_l3.id])
-
-        self.assertEqual(reponse.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("etudiant_ids", reponse.json()["errors"])
-
-    def test_etudiants_disponibles_filtres_par_niveau_et_compte_actif(self):
-        self.cours_cible.etudiants.add(self.etudiant_l2)
+    def test_endpoints_d_inscription_manuelle_supprimes(self):
+        for methode in (self.client.post, self.client.delete):
+            reponse = methode(
+                f"/api/cours/{self.cours_cible.id}/etudiants/",
+                data=json.dumps({"etudiant_ids": [self.etudiant_l2.id]}),
+                content_type="application/json",
+            )
+            # La route en lecture seule existe : écrire dessus renvoie 405.
+            self.assertEqual(reponse.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
         reponse = self.client.get(
             f"/api/cours/{self.cours_cible.id}/etudiants/disponibles/"
         )
+        self.assertEqual(reponse.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_liste_etudiants_actifs_du_niveau_en_lecture_seule(self):
+        reponse = self.client.get(f"/api/cours/{self.cours_cible.id}/etudiants/")
 
         self.assertEqual(reponse.status_code, status.HTTP_200_OK)
-        identifiants = {item["id"] for item in reponse.json()}
-        self.assertNotIn(self.etudiant_l2.id, identifiants)
-        self.assertNotIn(self.etudiant_l3.id, identifiants)
-        self.assertNotIn(self.inactif.id, identifiants)
+        identifiants = [item["id"] for item in reponse.json()]
+        self.assertEqual(identifiants, [self.etudiant_l2.id])
 
-    def test_changement_niveau_refuse_avec_inscrits_incompatibles(self):
-        self.cours_cible.etudiants.add(self.etudiant_l2)
+    def test_changement_de_niveau_autorise_et_impact_precis(self):
+        impact = self.client.get(
+            f"/api/cours/{self.cours_cible.id}/impact-niveau/", {"niveau": "L3"}
+        )
+        self.assertEqual(impact.status_code, status.HTTP_200_OK)
+        self.assertEqual(impact.json()["actuels"], 1)
+        self.assertEqual(impact.json()["futurs"], 1)
 
         reponse = self.client.patch(
             f"/api/cours/{self.cours_cible.id}/",
             data=json.dumps({"niveau": "L3"}),
             content_type="application/json",
         )
-
-        self.assertEqual(reponse.status_code, status.HTTP_400_BAD_REQUEST)
-        messages = " ".join(reponse.json()["errors"]["niveau"])
-        self.assertIn("Impossible de changer le niveau", messages)
-        self.assertIn(self.etudiant_l2.nom_complet, messages)
-        self.cours_cible.refresh_from_db()
-        self.assertEqual(self.cours_cible.niveau, "L2")
-
-    def test_changement_niveau_autorise_sans_inscrits(self):
-        reponse = self.client.patch(
-            f"/api/cours/{self.cours_cible.id}/",
-            data=json.dumps({"niveau": "L3"}),
-            content_type="application/json",
-        )
-
         self.assertEqual(reponse.status_code, status.HTTP_200_OK, reponse.content)
         self.cours_cible.refresh_from_db()
         self.assertEqual(self.cours_cible.niveau, "L3")
+        self.assertEqual(reponse.json()["nb_etudiants"], 1)
+
+    def test_impact_niveau_invalide(self):
+        reponse = self.client.get(
+            f"/api/cours/{self.cours_cible.id}/impact-niveau/", {"niveau": "L9"}
+        )
+        self.assertEqual(reponse.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(reponse.json()["code"], "filtre_invalide")
+
+    def test_etudiant_ne_peut_pas_consulter_la_liste_du_cours(self):
+        self.connecter(self.etudiant_l2)
+        reponse = self.client.get(f"/api/cours/{self.cours_cible.id}/etudiants/")
+        self.assertEqual(reponse.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class PerimetreEtudiantTests(BaseCoursTest):
     def setUp(self):
-        self.enseignant = self.creer_utilisateur(
-            "enseignant@test.local", "ENSEIGNANT"
-        )
+        self.enseignant = self.creer_utilisateur("enseignant@test.local", "ENSEIGNANT")
         self.etudiant = self.creer_utilisateur(
             "etudiant@test.local", "ETUDIANT", niveau="L2", num_matricule="ETU-1"
         )
+        self.inactif = self.creer_utilisateur(
+            "inactif@test.local", "ETUDIANT", niveau="L2", num_matricule="ETU-2"
+        )
+        self.inactif.is_active = False
+        self.inactif.save(update_fields=["is_active"])
         self.cours_l2 = cours.objects.create(
             nom_cours="Web", niveau="L2", enseignant=self.enseignant
         )
         self.cours_l3 = cours.objects.create(
             nom_cours="Réseaux", niveau="L3", enseignant=self.enseignant
         )
-        self.cours_l2.etudiants.add(self.etudiant)
-        # Inscription historique incohérente : elle ne doit pas élargir le
-        # périmètre visible de l'étudiant.
+        # Lien historique incohérent : il ne doit jamais élargir le périmètre.
         self.cours_l3.etudiants.add(self.etudiant)
         demain = timezone.localdate() + timedelta(days=1)
         self.seance_l2 = Seance.objects.create(
@@ -186,38 +147,59 @@ class PerimetreEtudiantTests(BaseCoursTest):
             heure_fin=time(16, 0),
             salle="C03",
         )
-        self.connecter(self.etudiant)
 
-    def test_etudiant_ne_voit_que_ses_cours_de_son_niveau(self):
+    def test_etudiant_voit_les_cours_de_son_niveau_sans_inscription(self):
+        self.connecter(self.etudiant)
         reponse = self.client.get("/api/cours/")
 
         self.assertEqual(reponse.status_code, status.HTTP_200_OK)
         resultats = reponse.json()["results"]
-        identifiants = {item["id"] for item in resultats}
-        self.assertEqual(identifiants, {self.cours_l2.id})
+        self.assertEqual({item["id"] for item in resultats}, {self.cours_l2.id})
         self.assertEqual(resultats[0]["nb_seances_a_venir"], 1)
 
+    def test_cours_d_un_autre_niveau_est_un_404(self):
+        self.connecter(self.etudiant)
+        reponse = self.client.get(f"/api/cours/{self.cours_l3.id}/")
+        self.assertEqual(reponse.status_code, status.HTTP_404_NOT_FOUND)
+
     def test_etudiant_ne_voit_que_les_seances_de_son_niveau(self):
+        self.connecter(self.etudiant)
         reponse = self.client.get("/api/seances/")
 
         self.assertEqual(reponse.status_code, status.HTTP_200_OK)
         identifiants = {item["id"] for item in reponse.json()["results"]}
         self.assertEqual(identifiants, {self.seance_l2.id})
         self.assertNotIn(self.seance_l3.id, identifiants)
+        self.assertEqual(
+            self.client.get(f"/api/seances/{self.seance_l3.id}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
 
     def test_statistiques_limitees_aux_cours_du_niveau(self):
+        self.connecter(self.etudiant)
         reponse = self.client.get("/api/stats/")
 
         self.assertEqual(reponse.status_code, status.HTTP_200_OK)
         self.assertEqual(reponse.json()["resume"]["nb_cours"], 1)
         self.assertEqual(reponse.json()["resume"]["nb_seances"], 1)
 
+    def test_compte_inactif_ne_voit_aucun_cours(self):
+        self.connecter(self.inactif)
+        reponse = self.client.get("/api/cours/")
+
+        self.assertEqual(reponse.status_code, status.HTTP_200_OK)
+        self.assertEqual(reponse.json()["count"], 0)
+        self.assertEqual(
+            self.client.get(f"/api/cours/{self.cours_l2.id}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
 
 class VerifierNiveauxCommandeTests(BaseCoursTest):
+    """La commande historique signale les anciennes incohérences sans rien supprimer."""
+
     def setUp(self):
-        self.enseignant = self.creer_utilisateur(
-            "enseignant@test.local", "ENSEIGNANT"
-        )
+        self.enseignant = self.creer_utilisateur("enseignant@test.local", "ENSEIGNANT")
         self.etudiant = self.creer_utilisateur(
             "etudiant@test.local", "ETUDIANT", niveau="L3", num_matricule="ETU-1"
         )
@@ -234,7 +216,6 @@ class VerifierNiveauxCommandeTests(BaseCoursTest):
         contenu = sortie.getvalue()
         self.assertIn("Web", contenu)
         self.assertIn(self.etudiant.nom_complet, contenu)
-        self.assertIn("Licence 3", contenu)
         self.assertIn("Aucune inscription n'a été supprimée", contenu)
         self.assertTrue(
             self.cours_cible.etudiants.filter(id=self.etudiant.id).exists()

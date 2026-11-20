@@ -12,6 +12,22 @@ from core.permissions import EstGestionnaire
 Utilisateur = get_user_model()
 
 
+def etudiants_actifs_du_niveau(niveau):
+    """Source de vérité unique des étudiants ayant accès à un niveau.
+
+    Le rattachement historique `cours.etudiants` n'est plus utilisé : tout
+    étudiant actif du niveau du cours voit le cours, ses séances et peut
+    valider sa présence.
+    """
+    if not niveau:
+        return Utilisateur.objects.none()
+    return Utilisateur.objects.filter(
+        role=Utilisateur.Role.ETUDIANT,
+        is_active=True,
+        niveau=niveau,
+    )
+
+
 class AnnuaireView(APIView):
     """GET /api/auth/utilisateurs/<role>/ : liste minimale pour les sélecteurs."""
 

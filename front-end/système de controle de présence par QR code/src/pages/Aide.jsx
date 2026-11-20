@@ -49,9 +49,8 @@ function Aide() {
           <CardBody>
             <ol className="space-y-4">
               <Etape numero="1" titre="Créer un cours">
-                Depuis <Link to="/cours">Cours</Link>, créez le cours puis inscrivez les
-                étudiants. Un cours regroupe un enseignant, un niveau et un groupe
-                d’étudiants.
+                Depuis <Link to="/cours">Cours</Link>, créez le cours et choisissez son
+                niveau. Tous les étudiants actifs de ce niveau y accèdent automatiquement.
               </Etape>
               <Etape numero="2" titre="Planifier une séance">
                 Depuis <Link to="/seances">Séances</Link>, choisissez la date, les
@@ -64,7 +63,7 @@ function Aide() {
                 automatiquement toutes les 60 secondes.
               </Etape>
               <Etape numero="4" titre="Contrôler et corriger">
-                La <Link to="/seances">feuille de présence</Link> liste les inscrits.
+                La <Link to="/seances">feuille de présence</Link> liste les étudiants actifs du niveau.
                 Vous pouvez passer un étudiant en présent, absent ou justifié, avec un
                 motif facultatif.
               </Etape>
@@ -197,12 +196,12 @@ function Aide() {
           </details>
           <details className="rounded-app border border-slate-200 px-4 py-3">
             <summary className="cursor-pointer font-semibold text-slate-900">
-              Comment vérifier qu’un étudiant est bien inscrit ?
+              Comment vérifier qu’un étudiant a accès au cours ?
             </summary>
             <p className="mt-2 text-sm text-slate-700">
-              Ouvrez le cours puis la section « Étudiants inscrits ». Un étudiant non
-              inscrit ne peut pas scanner le QR code et son absence n’apparaît pas dans
-              les statistiques du cours.
+              Ouvrez le cours puis la section « Étudiants du niveau ». Tout compte étudiant
+              actif dont le niveau correspond peut scanner le QR code ; un compte inactif
+              ou d’un autre niveau est exclu de la feuille et des statistiques.
             </p>
           </details>
           <details className="rounded-app border border-slate-200 px-4 py-3">

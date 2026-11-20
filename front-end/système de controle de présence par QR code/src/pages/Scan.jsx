@@ -36,8 +36,9 @@ const TITRES_ERREUR = {
   qr_expire: 'QR code expiré',
   seance_non_ouverte: 'Séance pas encore ouverte',
   seance_terminee: 'Séance terminée',
-  non_inscrit: 'Vous n’êtes pas inscrit à ce cours',
-  etudiant_non_inscrit: 'Étudiant non inscrit',
+  niveau_incompatible: 'Accès au cours refusé',
+  compte_inactif: 'Compte désactivé',
+  etudiant_hors_niveau: 'Étudiant hors du niveau',
   validation: 'Code incomplet',
 };
 

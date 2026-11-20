@@ -184,7 +184,7 @@ function SeanceDetail() {
                 libelle={estGestionnaire ? 'Présents' : 'Cours'}
                 valeur={
                   estGestionnaire
-                    ? `${seance.nb_presents} présent(s) sur ${seance.nb_etudiants} inscrit(s)`
+                    ? `${seance.nb_presents} présent(s) sur ${seance.nb_etudiants} étudiant(s) du niveau`
                     : seance.cours_nom
                 }
               />

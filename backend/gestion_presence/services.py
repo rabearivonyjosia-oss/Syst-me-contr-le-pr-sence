@@ -6,12 +6,12 @@ from collections import defaultdict
 from datetime import date
 
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 from django.utils import timezone
 
 from core.exceptions import ErreurMetier
 from gestion_cours.models import cours
 from gestion_seance.models import Seance
+from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
 from .models import Presence
 
@@ -46,10 +46,10 @@ def construire_perimetre(utilisateur, params):
         pass
     elif utilisateur.est_enseignant:
         requete_cours = requete_cours.filter(enseignant=utilisateur)
+    elif utilisateur.is_active:
+        requete_cours = requete_cours.filter(niveau=utilisateur.niveau)
     else:
-        requete_cours = requete_cours.filter(
-            etudiants=utilisateur, niveau=utilisateur.niveau
-        )
+        requete_cours = requete_cours.none()
 
     cours_id = _entier(params.get("cours"), "cours")
     if cours_id:
@@ -75,11 +75,11 @@ def construire_perimetre(utilisateur, params):
     if utilisateur.est_etudiant:
         etudiant_id = utilisateur.id
     elif etudiant_id:
-        autorise = Utilisateur.objects.filter(
-            id=etudiant_id,
-            role=Utilisateur.Role.ETUDIANT,
-            cours_suivis__in=requete_cours,
-        ).exists()
+        niveaux = list(requete_cours.values_list("niveau", flat=True).distinct())
+        autorise = any(
+            etudiants_actifs_du_niveau(niveau).filter(id=etudiant_id).exists()
+            for niveau in niveaux
+        )
         if not autorise:
             raise ErreurMetier(
                 "Cet \u00e9tudiant ne fait pas partie de votre p\u00e9rim\u00e8tre.",
@@ -105,10 +105,13 @@ def construire_perimetre(utilisateur, params):
 def _etudiants_du_perimetre(perimetre):
     if perimetre["utilisateur"].est_etudiant:
         return Utilisateur.objects.filter(id=perimetre["utilisateur"].id)
-    requete = Utilisateur.objects.filter(
-        role=Utilisateur.Role.ETUDIANT,
-        cours_suivis__in=perimetre["cours"],
-    ).distinct()
+    niveaux = list(
+        perimetre["cours"].values_list("niveau", flat=True).distinct()
+    )
+    requete = Utilisateur.objects.none()
+    for niveau in niveaux:
+        requete = requete | etudiants_actifs_du_niveau(niveau)
+    requete = requete.distinct()
     if perimetre["etudiant_id"]:
         requete = requete.filter(id=perimetre["etudiant_id"])
     return requete
@@ -128,10 +131,15 @@ def _resume(seances, presences, etudiant_id=None):
         attendus = sum(
             1
             for seance in seances
-            if seance.cours.etudiants.filter(id=etudiant_id).exists()
+            if etudiants_actifs_du_niveau(seance.cours.niveau)
+            .filter(id=etudiant_id)
+            .exists()
         )
     else:
-        attendus = sum(seance.cours.etudiants.count() for seance in seances)
+        attendus = sum(
+            etudiants_actifs_du_niveau(seance.cours.niveau).count()
+            for seance in seances
+        )
 
     presents = sum(
         1 for presence in presences if presence.statut == Presence.Statut.PRESENT
@@ -185,7 +193,9 @@ def calculer_statistiques(utilisateur, params):
                 "niveau_libelle": cours_cible.get_niveau_display(),
                 "nb_seances": len(cours_seances),
                 "nb_etudiants": (
-                    1 if etudiant_id else cours_cible.etudiants.count()
+                    1
+                    if etudiant_id
+                    else etudiants_actifs_du_niveau(cours_cible.niveau).count()
                 ),
                 **resume,
             }
@@ -201,7 +211,9 @@ def calculer_statistiques(utilisateur, params):
         ses_seances = [
             seance
             for seance in seances
-            if seance.cours.etudiants.filter(id=etudiant.id).exists()
+            if etudiants_actifs_du_niveau(seance.cours.niveau)
+            .filter(id=etudiant.id)
+            .exists()
         ]
         resume = _resume(
             ses_seances,
@@ -275,7 +287,9 @@ def lignes_export(utilisateur, params):
 
     lignes = []
     for seance in perimetre["seances"].order_by("date_seance", "heure_debut"):
-        etudiants = seance.cours.etudiants.all().order_by("username")
+        etudiants = etudiants_actifs_du_niveau(seance.cours.niveau).order_by(
+            "last_name", "first_name", "username"
+        )
         if etudiant_id:
             etudiants = etudiants.filter(id=etudiant_id)
         for etudiant in etudiants:

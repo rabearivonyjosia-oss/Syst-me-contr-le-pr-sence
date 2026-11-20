@@ -167,8 +167,8 @@ function Cours() {
         titre="Cours"
         description={
           estGestionnaire
-            ? 'Créez vos cours, inscrivez les étudiants et retrouvez leurs séances.'
-            : 'Retrouvez les cours auxquels vous êtes inscrit et leur planning.'
+            ? 'Créez vos cours et retrouvez leurs séances : les étudiants actifs du niveau y accèdent automatiquement.'
+            : 'Retrouvez les cours de votre niveau et leur planning.'
         }
         icone={BookOpen}
         action={
@@ -236,7 +236,7 @@ function Cours() {
                     ? 'Modifiez le filtre de niveau pour voir d’autres cours.'
                     : estGestionnaire
                       ? 'Créez votre premier cours pour planifier des séances et suivre les présences.'
-                      : 'Votre enseignant ne vous a pas encore inscrit à un cours.'
+                      : 'Aucun cours n’est encore planifié pour votre niveau.'
                 }
                 action={
                   estGestionnaire && !niveauFiltre ? (

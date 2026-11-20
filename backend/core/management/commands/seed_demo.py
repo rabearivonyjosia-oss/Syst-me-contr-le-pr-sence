@@ -9,6 +9,7 @@ from django.utils import timezone
 from gestion_cours.models import cours
 from gestion_presence.models import Presence
 from gestion_seance.models import Seance
+from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
 Utilisateur = get_user_model()
 MOT_DE_PASSE = "Demo2026!"
@@ -74,9 +75,7 @@ class Command(BaseCommand):
         cours_web = self._cours("Développement web", "L2", enseignant)
         cours_bdd = self._cours("Bases de données", "L2", enseignant)
         cours_algo = self._cours("Algorithmique", "L1", enseignant2)
-        cours_web.etudiants.set([e for e in etudiants if e.niveau == "L2"])
-        cours_bdd.etudiants.set([e for e in etudiants if e.niveau == "L2"])
-        cours_algo.etudiants.set([e for e in etudiants if e.niveau == "L1"])
+        # Aucune inscription : les étudiants actifs du niveau ont accès automatiquement.
 
         # --- Séances ---------------------------------------------------
         seance_en_cours = self._seance(
@@ -122,7 +121,7 @@ class Command(BaseCommand):
 
         # --- Présences -------------------------------------------------
         if not options["sans_presences"]:
-            inscrits_web = list(cours_web.etudiants.all())
+            inscrits_web = list(etudiants_actifs_du_niveau(cours_web.niveau))
             for index, etudiant in enumerate(inscrits_web):
                 if index < 3:
                     statut = Presence.Statut.PRESENT
@@ -142,7 +141,7 @@ class Command(BaseCommand):
                         "modifie_par": enseignant,
                     },
                 )
-            inscrits_bdd = list(cours_bdd.etudiants.all())
+            inscrits_bdd = list(etudiants_actifs_du_niveau(cours_bdd.niveau))
             for index, etudiant in enumerate(inscrits_bdd):
                 Presence.objects.get_or_create(
                     seance=seance_passee_bdd,

@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from gestion_cours.models import cours
 from gestion_presence.models import Presence
+from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
 from .models import Seance
 
@@ -62,7 +63,7 @@ class SeanceSerializer(serializers.ModelSerializer):
         return obj.presences.filter(statut=Presence.Statut.PRESENT).count()
 
     def get_nb_etudiants(self, obj):
-        return obj.cours.etudiants.count()
+        return etudiants_actifs_du_niveau(obj.cours.niveau).count()
 
     # --- Validations ---------------------------------------------------
     def validate_salle(self, valeur):
