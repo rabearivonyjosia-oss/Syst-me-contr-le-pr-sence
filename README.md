@@ -53,11 +53,11 @@ saisie manuelle, statistiques et export UTF-8.
 - Création et modification avec contrôle des chevauchements de cours, de salle
   et d'enseignant.
 - Détail de séance adapté au rôle : l'étudiant voit sa propre présence.
-- Statut calculé automatiquement : à venir, en cours, terminée.
+- Statut calculé automatiquement : à venir, ouverte, en cours, terminée.
 
 ### QR code et présence
 
-- QR de séance projetable de 10 minutes avant le début jusqu'à la fin.
+- QR de séance projetable de 5 minutes avant le début jusqu'à la fin.
 - Jeton aléatoire renouvelable, valable 60 secondes.
 - Affichage grand format, minuteur, barre de progression et code texte.
 - Scan caméra ou saisie manuelle pour l'étudiant.
@@ -294,9 +294,11 @@ appliquées côté serveur, pas seulement dans l'interface.
 
 - **QR** : payload `PQR:<seance_id>:<token>`, jeton `secrets.token_urlsafe(16)`,
   durée de vie 60 secondes.
-- **Fenêtre de projection** : de 10 minutes avant le début jusqu'à la fin de la
-  séance.
-- **Émargement** : accepté uniquement pendant la séance (`EN_COURS`).
+- **Fenêtre unique** : projection et scan ouverts de 5 minutes avant le début
+  (`début − MINUTES_OUVERTURE_AVANT`) jusqu'à la fin de la séance.
+- **Statuts** : `a_venir`, `ouverte` (avant le début), `en_cours`, `terminee`.
+- **Émargement** : accepté dès l'ouverture, y compris pendant la projection
+  anticipée ; la présence est alors enregistrée comme `PRESENT`.
 - **Double scan** : `409 deja_present`, sans création de doublon ; traité comme
   une information dans l'interface.
 - **Absence** : toute inscription sans ligne de présence est considérée absente.

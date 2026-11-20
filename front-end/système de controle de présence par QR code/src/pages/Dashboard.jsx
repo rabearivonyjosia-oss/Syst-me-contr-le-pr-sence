@@ -162,7 +162,7 @@ function Dashboard() {
   const seances = donnees?.seances ?? [];
   const seancesJour = seances.filter((seance) => seance.date_seance === dateJour);
   const prochaines = seances
-    .filter((seance) => seance.statut === 'A_VENIR')
+    .filter((seance) => ['a_venir', 'ouverte'].includes(seance.statut))
     .slice(0, 4);
   const resume = donnees?.stats?.resume;
   const coursEtudiant = donnees?.cours ?? [];

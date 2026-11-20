@@ -366,8 +366,11 @@ Pour un étudiant, la réponse utilise la vue allégée (avec `ma_presence`).
   "salle": "A101",
   "type_seance": "CM",
   "type_seance_libelle": "Cours magistral",
-  "statut": "EN_COURS",
+  "statut": "en_cours",
   "statut_libelle": "En cours",
+  "minutes_ouverture_avant": 5,
+  "heure_ouverture": "08:55",
+  "ouverture_qr": "2026-11-04T08:55:00+0300",
   "qr_valide": true,
   "expiration_qr": "2026-11-04T09:15:00+0000",
   "nb_presents": 3,
@@ -377,7 +380,8 @@ Pour un étudiant, la réponse utilise la vue allégée (avec `ma_presence`).
 
 Vue étudiant (`SeanceDetailEtudiantSerializer`) : `id`, `cours`, `cours_nom`,
 `date_seance`, `heure_debut`, `heure_fin`, `salle`, `type_seance`, `statut`,
-`statut_libelle`, et :
+`statut_libelle`, `minutes_ouverture_avant`, `heure_ouverture`, `ouverture_qr`,
+et :
 
 ```json
 "ma_presence": {
@@ -397,7 +401,7 @@ Vue étudiant (`SeanceDetailEtudiantSerializer`) : `id`, `cours`, `cours_nom`,
 | Paramètre | Effet |
 |---|---|
 | `cours` | identifiant du cours |
-| `statut` | `A_VENIR`, `EN_COURS`, `TERMINEE` |
+| `statut` | `a_venir`, `ouverte`, `en_cours`, `terminee` |
 | `a_venir` / `upcoming` | `1`, `true` ou `oui` : séances non terminées |
 | `date_debut`, `date_fin` | bornes incluses `aaaa-mm-jj` |
 | `search` | nom du cours ou salle |
@@ -405,8 +409,10 @@ Vue étudiant (`SeanceDetailEtudiantSerializer`) : `id`, `cours`, `cours_nom`,
 | `page`, `page_size` | pagination |
 
 Les statuts sont calculés à la volée à partir de la date, de l'heure et du
-fuseau courant : une séance est `A_VENIR` avant l'heure de début, `EN_COURS`
-pendant le créneau, `TERMINEE` après l'heure de fin.
+fuseau courant (`Indian/Antananarivo`) : une séance est `a_venir` avant
+`début - 5 minutes`, `ouverte` entre cette ouverture et le début, `en_cours`
+pendant le créneau, `terminee` à partir de l'heure de fin. `ouverte` n'est donc
+pas un état « en attente » : le QR et le scan sont déjà acceptés.
 
 ### 6.3 Créer
 
@@ -454,8 +460,9 @@ Seul le propriétaire du cours (ou un administrateur) peut modifier ou supprimer
 {
   "actif": true,
   "seance": 3,
-  "seance_statut": "EN_COURS",
+  "seance_statut": "en_cours",
   "emargement_ouvert": true,
+  "minutes_ouverture_avant": 5,
   "expiration": "2026-11-04T09:15:00+0000",
   "expires_in": 42,
   "token": "<jeton>",
@@ -464,8 +471,9 @@ Seul le propriétaire du cours (ou un administrateur) peut modifier ou supprimer
 ```
 
 `token` et `qr_payload` ne sont présents que si `actif` vaut `true`. Le QR est
-projetable de **10 minutes avant le début jusqu'à la fin** de la séance, mais
-l'émargement (scan accepté) n'est ouvert que pendant la séance.
+projetable de **5 minutes avant le début jusqu'à la fin** de la séance ;
+`emargement_ouvert` suit exactement la même fenêtre : le scan est accepté dès
+l'ouverture, y compris pendant la projection anticipée (`ouverte`).
 
 ### 7.2 Renouveler le QR
 
@@ -478,8 +486,9 @@ Réponse `201` :
   "detail": "Nouveau QR code généré.",
   "actif": true,
   "seance": 3,
-  "seance_statut": "EN_COURS",
+  "seance_statut": "en_cours",
   "emargement_ouvert": true,
+  "minutes_ouverture_avant": 5,
   "token": "<nouveau-jeton>",
   "qr_payload": "PQR:3:<nouveau-jeton>",
   "expiration": "2026-11-04T09:16:00+0000",
@@ -600,9 +609,10 @@ Réponse `201` :
 | Séance inexistante (payload avec id) | 404 | `qr_invalide` |
 | Jeton remplacé par un renouvellement | 400 | `qr_invalide` |
 | Jeton inconnu (saisie seule) | 400 | `qr_invalide` |
-| Étudiant non inscrit au cours | 403 | `non_inscrit` |
-| Séance pas encore commencée | 409 | `seance_non_ouverte` |
-| Séance terminée | 409 | `seance_terminee` |
+| Étudiant d'un autre niveau | 403 | `niveau_incompatible` |
+| Compte étudiant désactivé | 403 | `compte_inactif` |
+| Avant `début - 5 min` | 409 | `seance_non_ouverte` |
+| À partir de l'heure de fin | 409 | `seance_terminee` |
 | QR expiré (> 60 s) | 410 | `qr_expire` |
 | Présence déjà existante | 409 | `deja_present` |
 | Rôle non étudiant | 403 | `acces_refuse` |

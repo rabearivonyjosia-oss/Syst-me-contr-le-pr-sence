@@ -16,6 +16,9 @@ class SeanceSerializer(serializers.ModelSerializer):
     enseignant_nom = serializers.CharField(source="cours.enseignant.nom_complet", read_only=True)
     statut = serializers.CharField(read_only=True)
     statut_libelle = serializers.CharField(read_only=True)
+    minutes_ouverture_avant = serializers.IntegerField(read_only=True)
+    heure_ouverture = serializers.CharField(read_only=True)
+    ouverture_qr = serializers.DateTimeField(read_only=True)
     qr_valide = serializers.BooleanField(source="qr_est_valide", read_only=True)
     expiration_qr = serializers.DateTimeField(read_only=True)
     nb_presents = serializers.SerializerMethodField()
@@ -37,6 +40,9 @@ class SeanceSerializer(serializers.ModelSerializer):
             "type_seance_libelle",
             "statut",
             "statut_libelle",
+            "minutes_ouverture_avant",
+            "heure_ouverture",
+            "ouverture_qr",
             "qr_valide",
             "expiration_qr",
             "nb_presents",
@@ -49,6 +55,9 @@ class SeanceSerializer(serializers.ModelSerializer):
             "enseignant_nom",
             "statut",
             "statut_libelle",
+            "minutes_ouverture_avant",
+            "heure_ouverture",
+            "ouverture_qr",
             "qr_valide",
             "expiration_qr",
             "nb_presents",
@@ -163,6 +172,9 @@ class SeanceDetailEtudiantSerializer(serializers.ModelSerializer):
     cours_nom = serializers.CharField(source="cours.nom_cours", read_only=True)
     statut = serializers.CharField(read_only=True)
     statut_libelle = serializers.CharField(read_only=True)
+    minutes_ouverture_avant = serializers.IntegerField(read_only=True)
+    heure_ouverture = serializers.CharField(read_only=True)
+    ouverture_qr = serializers.DateTimeField(read_only=True)
     ma_presence = serializers.SerializerMethodField()
 
     class Meta:
@@ -178,6 +190,9 @@ class SeanceDetailEtudiantSerializer(serializers.ModelSerializer):
             "type_seance",
             "statut",
             "statut_libelle",
+            "minutes_ouverture_avant",
+            "heure_ouverture",
+            "ouverture_qr",
             "ma_presence",
         ]
 

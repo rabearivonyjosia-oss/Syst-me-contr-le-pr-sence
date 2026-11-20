@@ -247,9 +247,10 @@ blanche.
 ### 5.1 Enseignant : préparer et faire émarger une séance
 
 1. **Créer un cours** depuis `/cours` : nom, niveau, enseignant (admin).
-2. **Inscrire les étudiants** depuis le détail du cours.
+2. **Vérifier la liste des étudiants du niveau** depuis le détail du cours (lecture seule).
 3. **Planifier une séance** depuis `/seances` : date, horaires, salle, type.
-4. **Ouvrir le QR** depuis la séance, 10 minutes avant le début au plus tôt.
+4. **Ouvrir le QR** depuis la séance, 5 minutes avant le début au plus tôt ; un
+   compte à rebours indique l'ouverture et la page se rafraîchit ensuite seule.
 5. **Projeter** le QR ; le code se renouvelle toutes les 60 secondes.
 6. **Suivre la feuille de présence** en temps réel (rechargement manuel ou
    navigation depuis la séance).

@@ -1,6 +1,6 @@
 """Vues des s\u00e9ances : CRUD, QR temporaire et feuille de pr\u00e9sence."""
 
-from datetime import date
+from datetime import date, time
 
 from django.db.models import Q
 from django.utils import timezone
@@ -15,7 +15,7 @@ from gestion_presence.models import Presence
 from gestion_presence.serializers import PresenceSerializer
 from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
-from .models import Seance
+from .models import MINUTES_OUVERTURE_AVANT, Seance
 from .serializers import (
     CorrectionPresenceSerializer,
     SeanceDetailEtudiantSerializer,
@@ -69,32 +69,42 @@ class SeanceViewSet(viewsets.ModelViewSet):
                 raise ErreurMetier("Le cours demand\u00e9 est invalide.", "filtre_invalide")
             requete = requete.filter(cours_id=int(cours_id))
 
-        aujourd_hui = timezone.localdate()
-        maintenant = timezone.localtime().time()
+        maintenant_local = timezone.localtime()
+        aujourd_hui = maintenant_local.date()
+        heure = maintenant_local.time()
+        seuil_projection = self._seuil_projection(heure)
 
         statut_filtre = params.get("statut")
         if statut_filtre == Seance.Statut.A_VENIR:
+            # "À venir" : la projection n'a pas encore commencé (début - 5 min).
             requete = requete.filter(
                 Q(date_seance__gt=aujourd_hui)
-                | Q(date_seance=aujourd_hui, heure_debut__gt=maintenant)
+                | Q(date_seance=aujourd_hui, heure_debut__gt=seuil_projection)
+            )
+        elif statut_filtre == Seance.Statut.OUVERTE:
+            # Projection anticipée : QR visible, séance pas encore débutée.
+            requete = requete.filter(
+                date_seance=aujourd_hui,
+                heure_debut__gt=heure,
+                heure_debut__lte=seuil_projection,
             )
         elif statut_filtre == Seance.Statut.EN_COURS:
             requete = requete.filter(
                 date_seance=aujourd_hui,
-                heure_debut__lte=maintenant,
-                heure_fin__gt=maintenant,
+                heure_debut__lte=heure,
+                heure_fin__gt=heure,
             )
         elif statut_filtre == Seance.Statut.TERMINEE:
             requete = requete.filter(
                 Q(date_seance__lt=aujourd_hui)
-                | Q(date_seance=aujourd_hui, heure_fin__lte=maintenant)
+                | Q(date_seance=aujourd_hui, heure_fin__lte=heure)
             )
 
         a_venir = params.get("a_venir") or params.get("upcoming")
         if a_venir in {"1", "true", "oui"}:
             requete = requete.filter(
                 Q(date_seance__gt=aujourd_hui)
-                | Q(date_seance=aujourd_hui, heure_fin__gt=maintenant)
+                | Q(date_seance=aujourd_hui, heure_fin__gt=heure)
             )
 
         date_debut = params.get("date_debut")
@@ -122,6 +132,14 @@ class SeanceViewSet(viewsets.ModelViewSet):
         }
         morceaux = [item for item in tri.split(",") if item in tris_autorises]
         return requete.order_by(*(morceaux or ["date_seance", "heure_debut"]))
+
+    @staticmethod
+    def _seuil_projection(heure):
+        """Dernière heure de début encore « à venir » (début - 5 minutes)."""
+        minutes = heure.hour * 60 + heure.minute + MINUTES_OUVERTURE_AVANT
+        if minutes >= 24 * 60:
+            return time.max
+        return time(minutes // 60, minutes % 60)
 
     @staticmethod
     def _date_valide(valeur):
@@ -158,12 +176,14 @@ class SeanceViewSet(viewsets.ModelViewSet):
         self._verifier_proprietaire(seance)
 
         if request.method == "GET":
-            actif = seance.qr_est_valide() and seance.est_en_cours()
+            ouvert = seance.est_ouverte()
+            actif = seance.qr_est_valide() and ouvert
             donnees = {
                 "actif": actif,
                 "seance": seance.id,
                 "seance_statut": seance.statut(),
-                "emargement_ouvert": seance.est_en_cours(),
+                "emargement_ouvert": ouvert,
+                "minutes_ouverture_avant": MINUTES_OUVERTURE_AVANT,
                 "expiration": seance.expiration_qr,
                 "expires_in": seance.secondes_restantes_qr() if actif else 0,
             }
@@ -179,7 +199,8 @@ class SeanceViewSet(viewsets.ModelViewSet):
         if not seance.peut_generer_qr():
             raise ErreurMetier(
                 "La s\u00e9ance n'est pas ouverte : le QR code est disponible de "
-                "10 minutes avant le d\u00e9but jusqu'\u00e0 la fin de la s\u00e9ance.",
+                f"{MINUTES_OUVERTURE_AVANT} minutes avant le d\u00e9but jusqu'\u00e0 "
+                "la fin de la s\u00e9ance.",
                 "seance_non_ouverte",
                 status.HTTP_409_CONFLICT,
             )
@@ -191,7 +212,8 @@ class SeanceViewSet(viewsets.ModelViewSet):
                 "actif": True,
                 "seance": seance.id,
                 "seance_statut": seance.statut(),
-                "emargement_ouvert": seance.est_en_cours(),
+                "emargement_ouvert": seance.est_ouverte(),
+                "minutes_ouverture_avant": MINUTES_OUVERTURE_AVANT,
                 "token": token,
                 "qr_payload": f"PQR:{seance.id}:{token}",
                 "expiration": seance.expiration_qr,

@@ -1,7 +1,8 @@
 """Tests d'intégration : parcours enseignant → étudiant, QR, présences, stats."""
 
 import json
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -215,7 +216,9 @@ class SeanceTests(BaseAPITest):
             content_type="application/json",
         )
         self.assertEqual(reponse.status_code, 201, reponse.content)
-        self.assertEqual(reponse.json()["statut"], "A_VENIR")
+        self.assertEqual(reponse.json()["statut"], "a_venir")
+        self.assertEqual(reponse.json()["statut_libelle"], "À venir")
+        self.assertEqual(reponse.json()["minutes_ouverture_avant"], 5)
 
     def test_fin_avant_debut_refusee(self):
         self.connecter(self.enseignant)
@@ -419,3 +422,114 @@ class ParcoursPresenceTests(BaseAPITest):
         )
         self.assertEqual(reponse.status_code, 404)
         self.assertEqual(reponse.json()["code"], "export_vide")
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class FenetreScanTests(BaseAPITest):
+    """Le scan suit exactement la fenêtre début - 5 min → fin (temps figé)."""
+
+    JOUR = date(2026, 3, 15)
+    JETON = "jeton-fenetre-2026"
+
+    def setUp(self):
+        self.enseignant = self.creer_utilisateur(
+            "enseignant@test.local", "ENSEIGNANT"
+        )
+        self.etudiant = self.creer_utilisateur(
+            "etudiant@test.local", "ETUDIANT", niveau="L2", num_matricule="ETU-1"
+        )
+        self.externe = self.creer_utilisateur(
+            "externe@test.local", "ETUDIANT", niveau="L3", num_matricule="ETU-2"
+        )
+        self.cours = cours.objects.create(
+            nom_cours="Web", niveau="L2", enseignant=self.enseignant
+        )
+        self.seance = Seance.objects.create(
+            cours=self.cours,
+            date_seance=self.JOUR,
+            heure_debut=time(9, 0),
+            heure_fin=time(11, 0),
+            salle="B12",
+            token_qr=self.JETON,
+            expiration_qr=timezone.make_aware(
+                datetime(2026, 3, 15, 12, 0), timezone.get_current_timezone()
+            ),
+        )
+
+    @staticmethod
+    def a_instant(heure, minute=0):
+        instant = timezone.make_aware(
+            datetime(2026, 3, 15, heure, minute), timezone.get_current_timezone()
+        )
+        return patch("django.utils.timezone.now", return_value=instant)
+
+    def scanner(self, heure, minute=0, utilisateur=None, jeton=None):
+        self.connecter(utilisateur or self.etudiant)
+        with self.a_instant(heure, minute):
+            return self.client.post(
+                "/api/presences/scan/",
+                data=json.dumps(
+                    {"token": jeton or f"PQR:{self.seance.id}:{self.JETON}"}
+                ),
+                content_type="application/json",
+            )
+
+    def test_scan_refuse_a_moins_de_5_minutes(self):
+        reponse = self.scanner(8, 54)
+
+        self.assertEqual(reponse.status_code, 409)
+        self.assertEqual(reponse.json()["code"], "seance_non_ouverte")
+        self.assertIn("5 minutes", reponse.json()["detail"])
+        self.assertEqual(Presence.objects.count(), 0)
+
+    def test_scan_accepte_a_5_minutes_avant_le_debut(self):
+        reponse = self.scanner(8, 55)
+
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        presence = Presence.objects.get(seance=self.seance, etudiant=self.etudiant)
+        self.assertEqual(presence.statut, Presence.Statut.PRESENT)
+        self.assertEqual(presence.source, Presence.Source.SCAN)
+
+    def test_scan_accepte_pendant_la_seance(self):
+        reponse = self.scanner(9, 30)
+
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(Presence.objects.count(), 1)
+
+    def test_scan_refuse_a_l_heure_de_fin(self):
+        reponse = self.scanner(11, 0)
+
+        self.assertEqual(reponse.status_code, 409)
+        self.assertEqual(reponse.json()["code"], "seance_terminee")
+        self.assertEqual(Presence.objects.count(), 0)
+
+    def test_double_scan_en_fenetre_anticipee_sans_doublon(self):
+        self.assertEqual(self.scanner(8, 55).status_code, 201)
+        second = self.scanner(8, 56)
+
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.json()["code"], "deja_present")
+        self.assertEqual(Presence.objects.count(), 1)
+
+    def test_jeton_expire_entremeille_la_fenetre(self):
+        self.seance.expiration_qr = timezone.make_aware(
+            datetime(2026, 3, 15, 8, 54), timezone.get_current_timezone()
+        )
+        self.seance.save(update_fields=["expiration_qr"])
+
+        reponse = self.scanner(8, 55)
+
+        self.assertEqual(reponse.status_code, 410)
+        self.assertEqual(reponse.json()["code"], "qr_expire")
+
+    def test_autre_niveau_et_compte_inactif_rentrent_dans_la_fenetre(self):
+        reponse_externe = self.scanner(8, 55, utilisateur=self.externe)
+        self.assertEqual(reponse_externe.status_code, 403)
+        self.assertEqual(reponse_externe.json()["code"], "niveau_incompatible")
+
+        self.etudiant.is_active = False
+        self.etudiant.save(update_fields=["is_active"])
+        reponse_inactif = self.scanner(8, 55)
+        self.assertEqual(reponse_inactif.status_code, 403)
+        self.assertEqual(reponse_inactif.json()["code"], "compte_inactif")
+        self.assertEqual(Presence.objects.count(), 0)

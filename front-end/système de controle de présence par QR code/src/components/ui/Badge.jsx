@@ -27,14 +27,15 @@ const VARIANTS = {
   },
 };
 
-function Badge({ variant = 'neutral', className = '', children }) {
+function Badge({ variant = 'neutral', icon: IconePersonnalise, className = '', children }) {
   const { classes, Icon } = VARIANTS[variant] ?? VARIANTS.neutral;
+  const Icone = IconePersonnalise || Icon;
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-sm font-semibold ${classes} ${className}`}
     >
-      <Icon aria-hidden="true" className="h-4 w-4" strokeWidth={2.25} />
+      <Icone aria-hidden="true" className="h-4 w-4" strokeWidth={2.25} />
       <span>{children}</span>
     </span>
   );

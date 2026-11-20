@@ -165,6 +165,10 @@ TIME_ZONE = config("DJANGO_TIME_ZONE", default="Indian/Antananarivo")
 USE_I18N = True
 USE_TZ = True
 
+# Fenêtre d'ouverture du QR et du scan : début - 5 minutes jusqu'à la fin.
+# Valeur unique, utilisée par le serveur et exposée par l'API au front.
+MINUTES_OUVERTURE_AVANT = 5
+
 # --- Fichiers statiques ----------------------------------------------------
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"

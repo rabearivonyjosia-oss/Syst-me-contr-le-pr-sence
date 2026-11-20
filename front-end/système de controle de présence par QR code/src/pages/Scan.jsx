@@ -76,8 +76,17 @@ function Scan() {
 
   const scannerRef = useRef(null);
   const envoiEnCours = useRef(false);
+  const zoneResultat = useRef(null);
 
   usePageTitle('Scanner une présence');
+
+  // Le résultat est annoncé (role sur Alert) ET amené dans le champ de vision,
+  // notamment sur téléphone où la caméra occupe l'écran.
+  useEffect(() => {
+    if (!resultat) return;
+    zoneResultat.current?.focus();
+    zoneResultat.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [resultat]);
 
   const arreterCamera = useCallback(async () => {
     const scanner = scannerRef.current;
@@ -245,7 +254,7 @@ function Scan() {
     <Page>
       <PageHeader
         titre="Scanner une présence"
-        description="Scannez le QR code affiché par l’enseignant pendant la séance. La saisie manuelle du code est toujours disponible."
+        description="Scannez le QR code affiché par l’enseignant dès 5 minutes avant le début et jusqu’à la fin. La saisie manuelle du code est toujours disponible."
         icone={QrCode}
         action={
           resultat?.type === 'succes' && resultat.seance ? (
@@ -260,7 +269,7 @@ function Scan() {
       />
 
       {resultat && (
-        <div className="space-y-3">
+        <div ref={zoneResultat} tabIndex={-1} className="space-y-3">
           <Alert
             variant={
               resultat.type === 'succes'
@@ -463,7 +472,10 @@ function Scan() {
         <CardBody>
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li>Le QR code change régulièrement : scannez celui affiché à l’écran.</li>
-            <li>Le scan n’est accepté que pendant la séance, pas avant ni après.</li>
+            <li>
+              Le scan est accepté dès 5 minutes avant le début et jusqu’à l’heure de
+              fin de la séance.
+            </li>
             <li>Un second scan renvoie une information, sans créer de doublon.</li>
             <li>
               En cas de difficulté, demandez à votre enseignant de corriger votre

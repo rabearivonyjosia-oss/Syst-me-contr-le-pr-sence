@@ -27,11 +27,16 @@ export const TYPES_SEANCE = [
   { value: 'EXAMEN', label: 'Examen' },
 ];
 
+/** Statuts calculés par le serveur : couleur + icône + libellé. */
 export const STATUTS_SEANCE = {
-  A_VENIR: { label: 'À venir', variant: 'info' },
-  EN_COURS: { label: 'En cours', variant: 'success' },
-  TERMINEE: { label: 'Terminée', variant: 'neutral' },
+  a_venir: { label: 'À venir', variant: 'info', icone: 'calendrier' },
+  ouverte: { label: 'Ouverte', variant: 'warning', icone: 'ouvert' },
+  en_cours: { label: 'En cours', variant: 'success', icone: 'lecture' },
+  terminee: { label: 'Terminée', variant: 'neutral', icone: 'termine' },
 };
+
+/** Durée affichée par défaut si l'API ne l'a pas encore transmise. */
+export const MINUTES_OUVERTURE_AVANT_DEFAUT = 5;
 
 export const STATUTS_PRESENCE = {
   PRESENT: { label: 'Présent', variant: 'success' },

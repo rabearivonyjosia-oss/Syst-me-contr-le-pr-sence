@@ -29,6 +29,7 @@ import {
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useInterval, useRequete } from '../hooks/useRequete.js';
 import { useToast } from '../context/ToastContext.jsx';
+import { MINUTES_OUVERTURE_AVANT_DEFAUT } from '../utils/constants.js';
 import {
   codeDepuisErreur,
   messageDepuisErreur,
@@ -39,6 +40,21 @@ import {
   formatHeure,
   formatPlage,
 } from '../utils/format.js';
+
+function timestampOuverture(valeur) {
+  if (!valeur) return null;
+  const timestamp = new Date(valeur).getTime();
+  return Number.isNaN(timestamp) ? null : timestamp;
+}
+
+function formatDelai(secondes) {
+  if (secondes == null) return 'Calcul de l’ouverture…';
+  if (secondes === 0) return 'Ouverture imminente…';
+  const minutes = Math.floor(secondes / 60);
+  const reste = secondes % 60;
+  if (minutes === 0) return `Dans ${reste} s`;
+  return `Dans ${minutes} min ${reste} s`;
+}
 
 function QrSeance() {
   const { id } = useParams();
@@ -51,6 +67,7 @@ function QrSeance() {
   const [renouvellement, setRenouvellement] = useState(false);
   const [erreurQr, setErreurQr] = useState('');
   const [codeErreur, setCodeErreur] = useState('');
+  const [secondesAvantOuverture, setSecondesAvantOuverture] = useState(null);
   const zoneQr = useRef(null);
   const initialise = useRef(false);
   const renouvellementEnCours = useRef(false);
@@ -66,6 +83,14 @@ function QrSeance() {
   const { donnees, chargement, erreur, recharger, setDonnees } = useRequete(charger);
   const seance = donnees;
 
+  const minutesOuverture =
+    seance?.minutes_ouverture_avant ?? MINUTES_OUVERTURE_AVANT_DEFAUT;
+  const estAVenir = seance?.statut === 'a_venir';
+  const seancePassee = seance?.statut === 'terminee';
+  const generationPossible = ['ouverte', 'en_cours'].includes(seance?.statut);
+  const ouvertureTimestamp = timestampOuverture(seance?.ouverture_qr);
+  const afficherSkeletonQr = chargementQr && generationPossible && !qr;
+
   const rafraichirSeance = useCallback(async () => {
     try {
       const miseAJour = await seancesApi.get(id);
@@ -77,6 +102,20 @@ function QrSeance() {
   }, [id, setDonnees]);
 
   useInterval(rafraichirSeance, 15000);
+
+  useEffect(() => {
+    if (!estAVenir || !ouvertureTimestamp) return undefined;
+    const tick = () => {
+      const secondes = Math.max(
+        0,
+        Math.ceil((ouvertureTimestamp - Date.now()) / 1000),
+      );
+      setSecondesAvantOuverture(secondes);
+      if (secondes === 0) rafraichirSeance();
+    };
+    const minuterie = window.setInterval(tick, 1000);
+    return () => window.clearInterval(minuterie);
+  }, [estAVenir, ouvertureTimestamp, rafraichirSeance]);
 
   const generer = useCallback(
     async ({ silencieux = false } = {}) => {
@@ -113,13 +152,13 @@ function QrSeance() {
   );
 
   useEffect(() => {
-    if (initialise.current) return;
+    if (!seance || !generationPossible || initialise.current) return;
     initialise.current = true;
     generer();
-  }, [generer]);
+  }, [seance, generationPossible, generer]);
 
   useEffect(() => {
-    if (!qr || !echeance) return undefined;
+    if (!qr || !echeance || seancePassee) return undefined;
 
     const tick = () => {
       const secondes = Math.max(0, Math.ceil((echeance - Date.now()) / 1000));
@@ -132,7 +171,7 @@ function QrSeance() {
     tick();
     const minuterie = window.setInterval(tick, 1000);
     return () => window.clearInterval(minuterie);
-  }, [qr, echeance, generer]);
+  }, [qr, echeance, generer, seancePassee]);
 
   const copierCode = async () => {
     if (!qr?.qr_payload) return;
@@ -186,8 +225,6 @@ function QrSeance() {
     );
   }
 
-  const seancePassee = seance.statut === 'TERMINEE';
-
   return (
     <Page>
       <PageHeader
@@ -216,7 +253,7 @@ function QrSeance() {
             }
           />
           <CardBody className="space-y-5">
-            {chargementQr && !qr && (
+            {afficherSkeletonQr && (
               <div
                 role="status"
                 className="flex flex-col items-center justify-center gap-3 rounded-app border border-dashed border-slate-300 px-6 py-16 text-slate-600"
@@ -224,6 +261,31 @@ function QrSeance() {
                 <RefreshCw aria-hidden="true" className="h-8 w-8 animate-spin text-brand-700" />
                 <p className="font-medium">Génération du QR code…</p>
               </div>
+            )}
+
+            {estAVenir && (
+              <Alert variant="info" title="Projection pas encore ouverte">
+                <p>
+                  Le QR code sera disponible à partir de{' '}
+                  {seance.heure_ouverture || formatHeure(seance.heure_debut)}, soit{' '}
+                  {minutesOuverture} minutes avant le début. Cette page se mettra à
+                  jour automatiquement à l’ouverture.
+                </p>
+                <p
+                  role="timer"
+                  aria-live="off"
+                  className="mt-2 text-2xl font-bold tabular-nums text-slate-900"
+                >
+                  {formatDelai(secondesAvantOuverture)}
+                </p>
+              </Alert>
+            )}
+
+            {seancePassee && (
+              <Alert variant="info" title="Séance terminée">
+                L’émargement est fermé : le QR code n’est plus projeté. Les présences
+                peuvent encore être corrigées depuis la feuille de présence.
+              </Alert>
             )}
 
             {!chargementQr && erreurQr && (
@@ -240,9 +302,10 @@ function QrSeance() {
                 >
                   <p>{erreurQr}</p>
                   <p className="mt-2 text-sm">
-                    Le QR code peut être projeté de 10 minutes avant le début
-                    jusqu’à la fin de la séance. L’émargement, lui, n’est accepté
-                    qu’à partir de {formatHeure(seance.heure_debut)}.
+                    Le QR code et le scan sont ouverts de {minutesOuverture} minutes
+                    avant le début (dès{' '}
+                    {seance.heure_ouverture || formatHeure(seance.heure_debut)}) jusqu’à
+                    la fin de la séance.
                   </p>
                 </Alert>
                 <div className="flex flex-wrap gap-2">
@@ -265,20 +328,12 @@ function QrSeance() {
               </>
             )}
 
-            {qr && (
+            {qr && !seancePassee && (
               <>
-                {qr.emargement_ouvert === false && (
+                {seance.statut === 'ouverte' && (
                   <Alert variant="info" title="Projection anticipée">
-                    L’émargement ouvrira à {formatHeure(seance.heure_debut)}. Les
-                    étudiants peuvent déjà voir le code, mais le scan sera refusé
-                    avant l’heure de début.
-                  </Alert>
-                )}
-
-                {seancePassee && (
-                  <Alert variant="info" title="Séance terminée">
-                    L’émargement est fermé. Les présences peuvent encore être
-                    corrigées depuis la feuille de présence.
+                    Le scan est déjà accepté : les étudiants peuvent pointer dès
+                    maintenant, {minutesOuverture} minutes avant le début.
                   </Alert>
                 )}
 

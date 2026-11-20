@@ -102,8 +102,8 @@ après le seed, le relancer.
 
 Rappeler les points clés :
 
-- QR temporaire de 60 secondes, renouvelable, projection 10 minutes avant.
-- Émargement uniquement pendant la séance, un seul enregistrement par étudiant.
+- QR temporaire de 60 secondes, renouvelable, projection et scan dès 5 minutes avant.
+- Statuts `a_venir` → `ouverte` → `en_cours` → `terminee`, un seul enregistrement par étudiant.
 - Contrôle d'accès serveur pour les trois rôles.
 - Statistiques et export CSV UTF-8.
 - Interface accessible et responsive, états de chargement/erreur/vide gérés.

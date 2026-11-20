@@ -84,6 +84,7 @@ function SeanceDetail() {
   const { donnees, chargement, erreur, recharger } = useRequete(charger);
   const seance = donnees?.seance;
   const cours = donnees?.cours ?? [];
+  const scanOuvert = seance?.statut === 'ouverte' || seance?.statut === 'en_cours';
 
   const supprimer = async () => {
     setSuppressionEnCours(true);
@@ -251,15 +252,17 @@ function SeanceDetail() {
                         : ''}
                     </p>
                   </>
-                ) : seance.statut === 'EN_COURS' ? (
+                ) : scanOuvert ? (
                   <p className="text-sm text-slate-700">
                     Vous n’avez pas encore pointé. Scannez le QR code affiché par
-                    l’enseignant pendant la séance.
+                    l’enseignant : le scan est ouvert depuis{' '}
+                    {seance.heure_ouverture || formatHeure(seance.heure_debut)}.
                   </p>
-                ) : seance.statut === 'A_VENIR' ? (
+                ) : seance.statut === 'a_venir' ? (
                   <p className="text-sm text-slate-700">
-                    La séance n’a pas encore commencé. Le scan sera accepté à partir de{' '}
-                    {formatHeure(seance.heure_debut)}.
+                    La séance n’est pas encore ouverte. Le scan sera accepté dès{' '}
+                    {seance.heure_ouverture || formatHeure(seance.heure_debut)}, soit{' '}
+                    {seance.minutes_ouverture_avant ?? 5} minutes avant le début.
                   </p>
                 ) : (
                   <p className="text-sm text-slate-700">
@@ -268,7 +271,7 @@ function SeanceDetail() {
                   </p>
                 )}
 
-                {seance.statut === 'EN_COURS' && (
+                {scanOuvert && (
                   <Link
                     to="/scan"
                     className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-app bg-brand-700 px-4 text-base font-semibold text-white no-underline transition-colors hover:bg-brand-800"

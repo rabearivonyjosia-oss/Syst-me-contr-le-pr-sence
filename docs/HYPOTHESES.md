@@ -13,12 +13,12 @@ périmètre**.
 | # | Hypothèse | Conséquence |
 |---|---|---|
 | H1 | Un cours est dispensé par **un seul enseignant**. | Champ `enseignant` unique ; l'administrateur choisit le responsable à la création. |
-| H2 | Un étudiant peut suivre plusieurs cours, mais un cours correspond à **un niveau**. | Champ `niveau` sur le cours ; les étudiants restent rattachés par inscription explicite, sans filtrage automatique par niveau. |
+| H2 | Un étudiant peut suivre plusieurs cours, mais un cours correspond à **un niveau**. | Champ `niveau` sur le cours ; l'accès est calculé dynamiquement depuis le niveau des comptes actifs (voir R1). |
 | H3 | Une séance appartient à **un seul cours** et dure dans la même journée. | Pas de séance multi-jours ; `date_seance`, `heure_debut`, `heure_fin` sur la même date. |
 | H4 | Une présence est **unique par couple séance/étudiant**. | Contrainte de base `unique_presence_par_seance` ; un second scan renvoie `deja_present`. |
-| H5 | L'émargement se fait **pendant la séance**, pas avant ni après. | Scan accepté seulement si le statut calculé est `EN_COURS` ; le QR peut être projeté 10 minutes avant. |
+| H5 | L'émargement est ouvert **dans la même fenêtre que le QR**, de 5 minutes avant le début jusqu'à la fin. | Une seule méthode `est_ouverte()` côté serveur pilote projection, scan et `emargement_ouvert` ; les statuts `ouverte` et `en_cours` acceptent le scan. |
 | H6 | Un **QR code est temporaire et à usage collectif**. | Jeton aléatoire de 16 octets, TTL 60 secondes, renouvellement manuel ou automatique. |
-| H7 | Les absences sont **calculées**, pas saisies. | Toute inscription sans ligne `Presence` est considérée absente dans la feuille et les statistiques. |
+| H7 | Les absences sont **calculées**, pas saisies. | Tout étudiant actif du niveau sans ligne `Presence` est considéré absent dans la feuille et les statistiques. |
 | H8 | La justification est saisie **par l'enseignant**, avec un motif libre. | Champ `motif_justification` (255 caractères), pas de workflow de validation. |
 | H9 | Les étudiants s'inscrivent eux-mêmes, les enseignants sont créés par l'administration. | `/api/auth/register/` force `role=ETUDIANT` ; pas d'auto-promotion. |
 | H10 | Un administrateur peut tout voir et tout gérer. | Périmètre global pour `role=ADMIN` et les superutilisateurs Django. |
@@ -59,10 +59,10 @@ périmètre**.
 - **Pas de liste noire de refresh tokens** : la déconnexion est locale ; choix
   assumé pour un projet sans infrastructure de révocation.
 - **QR** : jeton `secrets.token_urlsafe(16)`, payload `PQR:<seance>:<token>`,
-  TTL 60 s, fenêtre de projection de −10 min à la fin. Le jeton est stocké sur
-  la séance et remplacé à chaque renouvellement.
-- **Statistiques** : calcul à la volée à partir des inscriptions et des
-  présences. `attendu` inclut les inscrits de chaque séance ; `absents` est le
+  TTL 60 s, fenêtre de projection et de scan de −5 min à la fin. Le jeton est
+  stocké sur la séance et remplacé à chaque renouvellement.
+- **Statistiques** : calcul à la volée à partir des étudiants actifs du niveau
+  et des présences. `attendu` inclut ces étudiants pour chaque séance ; `absents` est le
   reste. Pas de table d'agrégats.
 - **Export CSV** : BOM UTF-8, séparateur `;`, en-tête `X-Nombre-Lignes`, 404
   `export_vide` si aucune ligne. Pas de PDF.
@@ -218,6 +218,16 @@ périmètre**.
 | R5 | Le changement de niveau d'un cours est autorisé et immédiat. | `GET /api/cours/{id}/impact-niveau/?niveau=X` fournit les compteurs avant/après ; le formulaire demande confirmation avant d'enregistrer. |
 | R6 | Un compte étudiant désactivé est exclu du cours, du scan et de la feuille. | Filtre `is_active=True` dans la source de vérité ; le scan renvoie `compte_inactif` (403). |
 | R7 | Le fuseau de référence est `Indian/Antananarivo` (`settings.TIME_ZONE`, `USE_TZ=True`). | Tous les calculs passent par `timezone.now()` / `timezone.localtime()`. `.env.example` mentionne encore `Africa/Dakar` : valeur historique non utilisée par défaut, à corriger lors d'une configuration explicite par établissement. |
+
+### 8.4 Fenêtre QR de 5 minutes (novembre 2026)
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| W1 | `MINUTES_OUVERTURE_AVANT = 5` est défini une seule fois dans `core/settings.py`. | `gestion_seance.models` l'aliase ; les sérialiseurs exposent `minutes_ouverture_avant`, `heure_ouverture` et `ouverture_qr` (ISO) au front, sans duplication de la règle. |
+| W2 | Projection et scan partagent la **même** fenêtre : `début − 5 min` inclus jusqu'à `fin` exclu. | `est_ouverte()` est l'unique garde-fou serveur ; `seance_non_ouverte` avant, `seance_terminee` à partir de la fin. Le scan anticipé crée une présence `PRESENT`. |
+| W3 | Statuts API en minuscules : `a_venir`, `ouverte`, `en_cours`, `terminee`. | `ouverte` n'est plus un simple état d'attente : il autorise le scan. Le filtre `/api/seances/?statut=` suit les mêmes frontières, y compris `ouverte`. |
+| W4 | Le front affiche un compte à rebours avant ouverture et masque le QR après la fin. | Le compte à rebours utilise l'instant ISO `ouverture_qr` (indépendant de l'horloge du navigateur) ; la page se recharge à l'ouverture et arrête le renouvellement une fois terminée. |
+| W5 | Le badge de statut associe couleur, icône et texte. | `STATUTS_SEANCE` porte l'icône ; `Badge` accepte une icône personnalisée, sans perdre le fallback par variante. |
 
 ## 9. Critères d'acceptation transverses
 

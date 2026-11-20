@@ -87,19 +87,22 @@ class ScanPresenceView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
 
+        # Fenêtre vérifiée côté serveur : début - 5 min (inclus) jusqu'à la fin.
+        # Le statut ne sert qu'à distinguer le message renvoyé à l'étudiant.
         statut_seance = seance.statut()
-        if statut_seance == Seance.Statut.A_VENIR:
+        if not seance.est_ouverte():
+            if statut_seance == Seance.Statut.TERMINEE:
+                raise ErreurMetier(
+                    "La séance est terminée : l'émargement est fermé. "
+                    "Demandez à votre enseignant de corriger votre présence.",
+                    "seance_terminee",
+                    status.HTTP_409_CONFLICT,
+                )
             raise ErreurMetier(
-                "La séance n'a pas encore commencé. "
-                "Le QR code sera accepté à partir de l'heure de début.",
+                f"La séance n'est pas encore ouverte. Le scan sera accepté "
+                f"{seance.minutes_ouverture_avant} minutes avant le début, "
+                f"dès {seance.heure_ouverture}.",
                 "seance_non_ouverte",
-                status.HTTP_409_CONFLICT,
-            )
-        if statut_seance == Seance.Statut.TERMINEE:
-            raise ErreurMetier(
-                "La séance est terminée : l'émargement est fermé. "
-                "Demandez à votre enseignant de corriger votre présence.",
-                "seance_terminee",
                 status.HTTP_409_CONFLICT,
             )
 

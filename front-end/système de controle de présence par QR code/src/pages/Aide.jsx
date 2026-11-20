@@ -59,7 +59,7 @@ function Aide() {
               </Etape>
               <Etape numero="3" titre="Projeter le QR code">
                 Ouvrez la séance puis « Afficher le QR code ». Le code est disponible de
-                10 minutes avant le début jusqu’à la fin de la séance. Il se renouvelle
+                5 minutes avant le début jusqu’à la fin de la séance. Il se renouvelle
                 automatiquement toutes les 60 secondes.
               </Etape>
               <Etape numero="4" titre="Contrôler et corriger">
@@ -92,10 +92,9 @@ function Aide() {
                 la caméra. Si elle est indisponible, saisissez le code affiché sous le
                 QR code.
               </Etape>
-              <Etape numero="3" titre="Scanner pendant la séance">
-                Le scan est accepté uniquement pendant la séance, pas avant l’heure de
-                début ni après la fin. Un QR code expiré doit être remplacé par le code
-                affiché à l’écran.
+              <Etape numero="3" titre="Scanner dans la fenêtre ouverte">
+                Le scan est accepté dès 5 minutes avant le début et jusqu’à l’heure de
+                fin. Un QR code expiré doit être remplacé par le code affiché à l’écran.
               </Etape>
               <Etape numero="4" titre="Vérifier son statut">
                 La page de la séance et vos <Link to="/statistiques">statistiques</Link>{' '}
@@ -190,8 +189,8 @@ function Aide() {
               Puis-je scanner avant le début de la séance ?
             </summary>
             <p className="mt-2 text-sm text-slate-700">
-              Le QR code peut être projeté 10 minutes avant, mais l’émargement n’est
-              accepté qu’à partir de l’heure de début et jusqu’à l’heure de fin.
+              Oui : la projection et l’émargement ouvrent ensemble 5 minutes avant le
+              début et restent acceptés jusqu’à l’heure de fin.
             </p>
           </details>
           <details className="rounded-app border border-slate-200 px-4 py-3">
