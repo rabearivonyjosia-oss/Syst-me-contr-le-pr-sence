@@ -12,6 +12,7 @@ function ConfirmDialog({
   onAnnuler,
   chargement = false,
   danger = true,
+  confirmerVariant = danger ? 'danger' : 'primary',
   children,
 }) {
   return (
@@ -27,7 +28,7 @@ function ConfirmDialog({
             {libelleAnnuler}
           </Button>
           <Button
-            variant={danger ? 'danger' : 'primary'}
+            variant={confirmerVariant}
             onClick={onConfirmer}
             loading={chargement}
           >

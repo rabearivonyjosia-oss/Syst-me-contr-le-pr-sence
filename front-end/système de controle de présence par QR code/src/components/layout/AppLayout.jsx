@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -11,6 +12,7 @@ import {
   UserRound,
   WifiOff,
 } from 'lucide-react';
+import { ConfirmDialog } from '../ui/index.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useEnLigne } from '../../hooks/useRequete.js';
 import { initiales } from '../../utils/format.js';
@@ -44,6 +46,8 @@ function AppLayout() {
   const { utilisateur, role, deconnexion } = useAuth();
   const navigate = useNavigate();
   const enLigne = useEnLigne();
+  const [confirmationDeconnexion, setConfirmationDeconnexion] = useState(false);
+  const [deconnexionEnCours, setDeconnexionEnCours] = useState(false);
 
   const items = NAV_ITEMS.filter(
     (item) => !item.roles || item.roles.includes(role),
@@ -53,9 +57,14 @@ function AppLayout() {
   const nomAffiche = utilisateur?.nom_complet || utilisateur?.username || 'Mon compte';
   const roleAffiche = LIBELLES_ROLE[role] ?? 'Utilisateur';
 
-  const deconnecter = async () => {
-    await deconnexion();
-    navigate('/connexion', { replace: true });
+  const confirmerDeconnexion = async () => {
+    setDeconnexionEnCours(true);
+    try {
+      await deconnexion();
+      navigate('/connexion', { replace: true });
+    } finally {
+      setDeconnexionEnCours(false);
+    }
   };
 
   const classeNav = ({ isActive }) =>
@@ -122,7 +131,7 @@ function AppLayout() {
           </Link>
           <button
             type="button"
-            onClick={deconnecter}
+            onClick={() => setConfirmationDeconnexion(true)}
             className="flex w-full items-center gap-3 rounded-app px-3 py-2.5 text-base font-medium text-danger-700 transition-colors hover:bg-danger-50"
           >
             <LogOut aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
@@ -153,7 +162,7 @@ function AppLayout() {
             </Link>
             <button
               type="button"
-              onClick={deconnecter}
+              onClick={() => setConfirmationDeconnexion(true)}
               aria-label="Se déconnecter"
               title="Déconnexion"
               className="flex h-11 w-11 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-danger-50 hover:text-danger-700 md:hidden"
@@ -228,6 +237,19 @@ function AppLayout() {
           ))}
         </ul>
       </nav>
+
+      <ConfirmDialog
+        open={confirmationDeconnexion}
+        titre="Se déconnecter ?"
+        description="Vous serez redirigé vers la page de connexion. Vos données restent enregistrées."
+        libelleConfirmer="Se déconnecter"
+        libelleAnnuler="Rester connecté"
+        onConfirmer={confirmerDeconnexion}
+        onAnnuler={() => setConfirmationDeconnexion(false)}
+        chargement={deconnexionEnCours}
+        danger={false}
+        confirmerVariant="danger"
+      />
     </div>
   );
 }
