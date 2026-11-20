@@ -249,6 +249,16 @@ périmètre**.
 | P4 | Le téléchargement passe par `api.js` en `responseType: 'blob'`. | `seancesApi.exporterPdf(id)` extrait le nom de fichier de `Content-Disposition` ; `telechargerBlob()` centralise `createObjectURL` / `revokeObjectURL` et est partagé avec l'export CSV. Le bouton affiche un état de chargement et un toast d'erreur. |
 | P5 | L'accès à l'export suit les mêmes permissions que la feuille. | Action classée `actions_gestion` : `403` pour un étudiant, `404` pour un enseignant hors périmètre (cohérent avec les autres actions de `SeanceViewSet`). |
 
+### 8.7 Lisibilité du tableau PDF (novembre 2026)
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| P6 | Toutes les cellules (y compris l'heure) sont des `Paragraph` avec une seule famille Helvetica. | Le `TEXTCOLOR` du `TableStyle` ne colore que les chaînes brutes : les libellés sont donc colorés par des `ParagraphStyle` dédiés (`style_entete` blanc sur fond bleu nuit, `style_cellule` noir, statuts vert/rouge en gras). Plus de police différente ni d'en-tête invisible. |
+| P7 | Les colonnes sont fixes : N°, Nom et prénom, Statut, Heure de scan, Observation. | `repeatRows=1`, grille `#CBD5E1` 0,5 pt, alternance blanc/`#F1F5F9`, padding 6 pt/8 pt, `VALIGN MIDDLE`, lignes non coupées. Le libellé textuel accompagne toujours la couleur des statuts. |
+| P8 | Les comptes sans nom ni prénom doivent être **complétés dans le profil**. | En attendant, l'affichage dérive « Yvonne Ramilison » de la partie avant `@` de l'e-mail (`yvonne.ramilison@…`) ; l'adresse complète n'est jamais imprimée. Aucun appel ni champ d'API supplémentaire : `generer_pdf_feuille()` lit les profils par identifiant sans modifier le contrat de la feuille. |
+| P9 | Le pied de page est dessiné en deux passes. | `PiedPageCanvas` rejoue les états de page après la première passe pour afficher « Généré le jj/mm/aaaa à HH:mm » et « Page x / y » sur chaque page. |
+| P10 | Le contrôle automatisé du contenu n'ajoute aucune dépendance au projet. | Le test tente `pymupdf`/`pypdf` s'ils sont déjà présents, sinon décode les flux PDF avec la bibliothèque standard (`zlib` + `base64`). Il vérifie le statut 200, le préfixe `%PDF`, les cinq libellés de colonnes et les noms, y compris celui dérivé de l'e-mail. |
+
 ## 9. Critères d'acceptation transverses
 
 Une fonctionnalité est considérée comme livrée lorsque :

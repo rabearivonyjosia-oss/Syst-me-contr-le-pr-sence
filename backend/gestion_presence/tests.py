@@ -1,6 +1,10 @@
 """Tests d'intégration : parcours enseignant → étudiant, QR, présences, stats."""
 
+import base64
+import io
 import json
+import re
+import zlib
 from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
@@ -17,6 +21,76 @@ from .models import Presence
 
 Utilisateur = get_user_model()
 MOT_DE_PASSE = "MotDePasse2026!"
+
+
+def _decoder_chaine(litteral):
+    """Décode une chaîne PDF (octal WinAnsi) en texte lisible."""
+    octets = bytearray()
+    position = 0
+    while position < len(litteral):
+        caractere = litteral[position]
+        if caractere == "\\" and position + 1 < len(litteral):
+            suivant = litteral[position + 1]
+            if suivant in "01234567":
+                chiffres = ""
+                curseur = position + 1
+                while (
+                    curseur < len(litteral)
+                    and len(chiffres) < 3
+                    and litteral[curseur] in "01234567"
+                ):
+                    chiffres += litteral[curseur]
+                    curseur += 1
+                octets.append(int(chiffres, 8))
+                position = curseur
+            else:
+                echappements = {
+                    "n": 10, "r": 13, "t": 9, "b": 8, "f": 12,
+                    "(": 40, ")": 41, "\\": 92,
+                }
+                octets.append(echappements.get(suivant, ord(suivant)))
+                position += 2
+        else:
+            octets.append(ord(caractere))
+            position += 1
+    return octets.decode("cp1252", errors="replace")
+
+
+def _extraire_texte_pdf(contenu):
+    """Extrait le texte avec pypdf/pymupdf si présents, sinon sans dépendance."""
+    try:
+        import fitz
+
+        with fitz.open(stream=contenu, filetype="pdf") as document:
+            return "\n".join(page.get_text() for page in document)
+    except ImportError:
+        pass
+    try:
+        from pypdf import PdfReader
+
+        lecteur = PdfReader(io.BytesIO(contenu))
+        return "\n".join(page.extract_text() or "" for page in lecteur.pages)
+    except ImportError:
+        pass
+
+    textes = []
+    for flux in re.finditer(rb"stream\r?\n(.*?)endstream", contenu, re.S):
+        brut = flux.group(1).strip()
+        decode = brut
+        for tentative in (
+            lambda donnees: zlib.decompress(base64.a85decode(donnees, adobe=True)),
+            zlib.decompress,
+        ):
+            try:
+                decode = tentative(brut)
+                break
+            except (ValueError, zlib.error):
+                continue
+        for chaine in re.finditer(
+            rb"\(((?:\\.|[^\\)])*)\)\s*Tj", decode
+        ):
+            textes.append(_decoder_chaine(chaine.group(1).decode("latin-1")))
+    return "\n".join(textes)
 
 
 @override_settings(
@@ -698,6 +772,33 @@ class FeuilleSeanceTests(BaseAPITest):
         self.assertIn("attachment;", reponse["Content-Disposition"])
         self.assertIn(f"seance-{self.seance.id}", reponse["Content-Disposition"])
         self.assertEqual(int(reponse["Content-Length"]), len(reponse.content))
+
+    def test_export_pdf_affiche_libelles_et_noms(self):
+        Utilisateur.objects.create_user(
+            username="yvonne.ramilison",
+            email="yvonne.ramilison@test.local",
+            password=MOT_DE_PASSE,
+            role="ETUDIANT",
+            niveau="L2",
+            num_matricule="M4",
+        )
+        self.connecter(self.enseignant)
+
+        reponse = self.client.get(self.url_pdf())
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertTrue(reponse.content.startswith(b"%PDF-"))
+        texte = _extraire_texte_pdf(reponse.content)
+        for libelle in (
+            "N°", "Nom et prénom", "Statut", "Heure de scan", "Observation",
+        ):
+            self.assertIn(libelle, texte)
+        for nom in ("ALPHA Ada", "BETA Bob", "ZULU Zoé", "Yvonne Ramilison"):
+            self.assertIn(nom, texte)
+        self.assertNotIn("yvonne.ramilison@test.local", texte)
+        self.assertIn("Présents (0)", texte)
+        self.assertIn("Absents (4)", texte)
+        self.assertIn("Page 1 / 1", texte)
 
     def test_export_pdf_sans_absent_persiste(self):
         self.connecter(self.enseignant)
