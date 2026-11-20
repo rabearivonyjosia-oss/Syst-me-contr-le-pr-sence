@@ -13,6 +13,7 @@ from core.exceptions import ErreurMetier
 from core.permissions import EstGestionnaire
 from gestion_presence.models import Presence
 from gestion_presence.serializers import PresenceSerializer
+from gestion_presence.services import construire_feuille_seance
 from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
 
 from .models import MINUTES_OUVERTURE_AVANT, Seance
@@ -231,59 +232,12 @@ class SeanceViewSet(viewsets.ModelViewSet):
         if request.method == "POST":
             return self._corriger_presence(request, seance)
 
-        etudiants = etudiants_actifs_du_niveau(seance.cours.niveau).order_by(
-            "last_name", "first_name", "username"
-        )
-        presences = {
-            presence.etudiant_id: presence
-            for presence in seance.presences.select_related("etudiant").all()
-        }
-
-        lignes = []
-        compteurs = {
-            Presence.Statut.PRESENT: 0,
-            Presence.Statut.ABSENT: 0,
-            Presence.Statut.JUSTIFIE: 0,
-        }
-        for etudiant in etudiants:
-            presence = presences.get(etudiant.id)
-            statut = presence.statut if presence else Presence.Statut.ABSENT
-            compteurs[statut] = compteurs.get(statut, 0) + 1
-            lignes.append(
-                {
-                    "etudiant": etudiant.id,
-                    "username": etudiant.username,
-                    "nom_complet": etudiant.nom_complet,
-                    "email": etudiant.email,
-                    "num_matricule": etudiant.num_matricule,
-                    "niveau": etudiant.niveau,
-                    "niveau_libelle": etudiant.get_niveau_display(),
-                    "statut": statut,
-                    "statut_libelle": Presence.Statut(statut).label,
-                    "motif_justification": (
-                        presence.motif_justification if presence else ""
-                    ),
-                    "source": presence.source if presence else "",
-                    "presence_id": presence.id if presence else None,
-                    "timestamp": presence.timestamp if presence else None,
-                    "modifie_le": presence.modifie_le if presence else None,
-                }
-            )
-
-        total = len(lignes)
-        taux = round((compteurs[Presence.Statut.PRESENT] / total) * 100, 1) if total else 0
         return Response(
             {
                 "seance": SeanceSerializer(seance, context={"request": request}).data,
-                "resume": {
-                    "total": total,
-                    "presents": compteurs[Presence.Statut.PRESENT],
-                    "absents": compteurs[Presence.Statut.ABSENT],
-                    "justifies": compteurs[Presence.Statut.JUSTIFIE],
-                    "taux_presence": taux,
-                },
-                "etudiants": lignes,
-                "genere_le": timezone.now(),
+                "cours": seance.cours.nom_cours,
+                "niveau": seance.cours.get_niveau_display(),
+                **construire_feuille_seance(seance),
             }
         )
 

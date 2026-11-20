@@ -234,14 +234,14 @@ Les actions personnalisées (`/etudiants/`, `/seances/`, `/presences/`,
 
 | Ressource | Étudiant | Enseignant | Administrateur |
 |---|---|---|---|
-| Cours visibles | ceux où il est inscrit | ceux qu'il dispense | tous |
+| Cours visibles | ceux de son niveau | ceux qu'il dispense | tous |
 | Créer/modifier/supprimer un cours | non | ses cours | tous |
-| Inscrire des étudiants | non | ses cours | tous |
-| Séances visibles | celles de ses cours | celles de ses cours | toutes |
+| Inscrire des étudiants | non (plus d'inscription manuelle) | non (accès par niveau) | non (accès par niveau) |
+| Séances visibles | celles de son niveau | celles de ses cours | toutes |
 | Créer/modifier/supprimer une séance | non | ses cours | toutes |
 | QR (lire/renouveler) | non | ses séances | toutes |
-| Feuille de présence (lire/corriger) | non | ses séances | toutes |
-| Scanner un QR | oui (inscrit, pendant la séance) | non | non |
+| Feuille de présence (lire/corriger) | non (403) | ses séances | toutes |
+| Scanner un QR | oui (dès `début - 5 min`) | non | non |
 | Statistiques | ses présences uniquement | son périmètre | tout |
 | Export CSV | ses présences uniquement | son périmètre | tout |
 | Annuaire | non | oui | oui |
@@ -512,38 +512,35 @@ jeton seul sous le QR pour la saisie manuelle.
 ```json
 {
   "seance": { "id": 3, "cours_nom": "Algorithmique avancée", "...": "..." },
-  "resume": {
-    "total": 7,
-    "presents": 3,
-    "absents": 4,
-    "justifies": 0,
-    "taux_presence": 42.9
-  },
+  "cours": "Algorithmique avancée",
+  "niveau": "Licence 2",
+  "total": 7,
+  "presents": 3,
+  "absents": 4,
+  "taux": 42.9,
   "etudiants": [
     {
-      "etudiant": 4,
-      "username": "etudiant",
-      "nom_complet": "Aminata Diallo",
-      "email": "etudiant@presence.local",
-      "num_matricule": "ETU-2026-001",
-      "niveau": "L2",
-      "niveau_libelle": "Licence 2",
+      "id": 4,
+      "nom": "Diallo",
+      "prenom": "Aminata",
       "statut": "PRESENT",
-      "statut_libelle": "Présent",
-      "motif_justification": "",
-      "source": "SCAN",
-      "presence_id": 12,
-      "timestamp": "2026-11-04T09:05:00+0000",
-      "modifie_le": "2026-11-04T09:05:00+0000"
+      "heure_scan": "09:05",
+      "motif_justification": ""
     }
-  ],
-  "genere_le": "2026-11-04T09:10:00+0000"
+  ]
 }
 ```
 
-Tous les étudiants inscrits au cours apparaissent. Sans ligne `Presence`, le
-statut calculé est `ABSENT` et `presence_id` vaut `null`. `source` vaut `SCAN`,
-`MANUEL` ou une chaîne vide.
+`etudiants` contient **tous les étudiants actifs du niveau** du cours (source de
+vérité unique), jamais seulement ceux qui ont scanné. Sans ligne `Presence`, le
+statut calculé est `ABSENT` et `heure_scan` vaut `null` : **aucune absence n'est
+créée en base**. Un `JUSTIFIE` compte parmi les absents (il conserve son
+`motif_justification`). Le tableau est ordonné par nom et prénom, avec d'abord
+les présents puis les absents. `taux` est le pourcentage de présents arrondi à
+un décimal. `heure_scan` est au format `HH:mm` dans le fuseau local.
+
+`motif_justification` est présent pour préremplir la correction d'une absence
+justifiée ; c'est le seul champ supplémentaire au contrat minimal.
 
 ### 8.2 Corriger un statut
 

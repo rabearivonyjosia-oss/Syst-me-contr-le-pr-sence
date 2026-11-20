@@ -61,8 +61,10 @@ saisie manuelle, statistiques et export UTF-8.
 - Jeton aléatoire renouvelable, valable 60 secondes.
 - Affichage grand format, minuteur, barre de progression et code texte.
 - Scan caméra ou saisie manuelle pour l'étudiant.
-- Feuille de présence : présents, absents, justifiés, taux.
-- Correction manuelle du statut avec motif de justification.
+- Feuille de présence complète : tous les étudiants actifs du niveau,
+  présents puis absents (triés par nom), heure de scan et taux.
+- Correction manuelle confirmée du statut avec motif de justification.
+- Rafraîchissement automatique de la feuille toutes les 15 secondes.
 - Double scan traité comme une information, sans doublon.
 
 ### Statistiques et export

@@ -277,6 +277,55 @@ def calculer_statistiques(utilisateur, params):
     }
 
 
+def construire_feuille_seance(seance):
+    """Feuille complète d'une séance : présents puis absents, triés par nom.
+
+    Les absents sont calculés : aucune ligne ``Presence`` n'est créée pour eux.
+    Seuls les étudiants actifs du niveau du cours sont concernés (source de
+    vérité unique), et l'heure de scan est convertie dans le fuseau local.
+    """
+    etudiants = etudiants_actifs_du_niveau(seance.cours.niveau).order_by(
+        "last_name", "first_name", "username"
+    )
+    presences = {
+        presence.etudiant_id: presence
+        for presence in seance.presences.select_related("etudiant")
+    }
+
+    presents = []
+    absents = []
+    for etudiant in etudiants:
+        presence = presences.get(etudiant.id)
+        statut = presence.statut if presence else Presence.Statut.ABSENT
+        ligne = {
+            "id": etudiant.id,
+            "nom": etudiant.last_name or etudiant.username,
+            "prenom": etudiant.first_name,
+            "statut": statut,
+            "heure_scan": (
+                timezone.localtime(presence.timestamp).strftime("%H:%M")
+                if presence
+                else None
+            ),
+            # nécessaire pour préremplir la correction d'une absence justifiée
+            "motif_justification": presence.motif_justification if presence else "",
+        }
+        if statut == Presence.Statut.PRESENT:
+            presents.append(ligne)
+        else:
+            # Un JUSTIFIE reste une absence : il figure dans le second groupe.
+            absents.append(ligne)
+
+    total = len(presents) + len(absents)
+    return {
+        "total": total,
+        "presents": len(presents),
+        "absents": len(absents),
+        "taux": round((len(presents) / total) * 100, 1) if total else 0,
+        "etudiants": presents + absents,
+    }
+
+
 def lignes_export(utilisateur, params):
     perimetre = construire_perimetre(utilisateur, params)
     etudiant_id = perimetre["etudiant_id"]

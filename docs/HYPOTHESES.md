@@ -229,6 +229,16 @@ périmètre**.
 | W4 | Le front affiche un compte à rebours avant ouverture et masque le QR après la fin. | Le compte à rebours utilise l'instant ISO `ouverture_qr` (indépendant de l'horloge du navigateur) ; la page se recharge à l'ouverture et arrête le renouvellement une fois terminée. |
 | W5 | Le badge de statut associe couleur, icône et texte. | `STATUTS_SEANCE` porte l'icône ; `Badge` accepte une icône personnalisée, sans perdre le fallback par variante. |
 
+### 8.5 Feuille de présence complète (novembre 2026)
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| F1 | Le contrat de `GET /api/seances/{id}/presences/` est `{ seance, cours, niveau, total, presents, absents, taux, etudiants }`. | Les compteurs sont plats (plus de `resume`) ; `cours` est le nom du cours et `niveau` son libellé. Les tests vérifient l'ensemble exact des clés. |
+| F2 | `etudiants` est ordonné **présents puis absents**, avec tri alphabétique par nom puis prénom dans chaque groupe. | Un `JUSTIFIE` fait partie du groupe des absents ; `absents = total - presents` et `taux = presents / total` arrondi à un décimal. |
+| F3 | Chaque ligne expose `id`, `nom`, `prenom`, `statut`, `heure_scan` (format `HH:mm`, fuseau local). | `motif_justification` est ajouté pour préremplir la correction d'une absence justifiée ; `heure_scan` vaut `null` sans présence. |
+| F4 | Les absents sont **calculés** et jamais persistés. | `construire_feuille_seance()` ne crée aucun `Presence` ; un test vérifie que la base reste vide après lecture de la feuille. La lecture reste réservée aux gestionnaires (403 pour un étudiant). |
+| F5 | La feuille se met à jour toutes les 15 secondes sans clignotement. | Le rafraîchissement utilise `setDonnees` de `useRequete` et non `recharger` : aucun squelette pendant la mise à jour, avec un `role="status"` et un bouton « Réessayer » en cas d'échec silencieux. |
+
 ## 9. Critères d'acceptation transverses
 
 Une fonctionnalité est considérée comme livrée lorsque :

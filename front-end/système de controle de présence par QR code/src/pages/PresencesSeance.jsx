@@ -3,24 +3,27 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CalendarDays,
+  CheckCircle2,
   ClipboardList,
   Clock,
   MapPin,
   Pencil,
   QrCode,
   UserRound,
+  XCircle,
 } from 'lucide-react';
 import Page from '../components/layout/Page.jsx';
 import {
+  Alert,
   Button,
   Card,
   CardBody,
   CardHeader,
+  ConfirmDialog,
   DataTable,
   EmptyState,
   ErrorState,
   Input,
-  Modal,
   PageHeader,
   Select,
   SkeletonCarte,
@@ -29,7 +32,7 @@ import {
   StatutSeanceBadge,
 } from '../components/ui/index.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
-import { useRequete } from '../hooks/useRequete.js';
+import { useInterval, useRequete } from '../hooks/useRequete.js';
 import { useToast } from '../context/ToastContext.jsx';
 import {
   champsDepuisErreur,
@@ -38,14 +41,20 @@ import {
 } from '../services/api.js';
 import { STATUTS_PRESENCE } from '../utils/constants.js';
 import {
-  formatDateHeure,
-  formatDateLongue,
+  formatDate,
+  formatHeure,
   formatPlage,
   formatPourcentage,
 } from '../utils/format.js';
 
-/** Formulaire de correction d'une ligne de présence. */
-function FormulaireCorrection({ ligne, seanceId, onFermer, onReussi }) {
+const DELAI_RAFRAICHISSEMENT = 15000;
+
+function nomComplet(ligne) {
+  return [ligne.prenom, ligne.nom].filter(Boolean).join(' ') || 'Étudiant';
+}
+
+/** Correction manuelle confirmée, sans quitter la feuille de présence. */
+function CorrectionPresence({ ligne, seanceId, onFermer, onReussi }) {
   const { succes } = useToast();
   const [statut, setStatut] = useState(ligne.statut);
   const [motif, setMotif] = useState(ligne.motif_justification || '');
@@ -53,20 +62,17 @@ function FormulaireCorrection({ ligne, seanceId, onFermer, onReussi }) {
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
 
-  const soumettre = async (event) => {
-    event.preventDefault();
+  const confirmer = async () => {
     setErreur('');
     setErreurs({});
     setEnvoi(true);
     try {
       await seancesApi.corrigerPresence(seanceId, {
-        etudiant: ligne.etudiant,
+        etudiant: ligne.id,
         statut,
         motif_justification: statut === 'JUSTIFIE' ? motif.trim() : '',
       });
-      succes(
-        `La présence de ${ligne.nom_complet || ligne.username} a été mise à jour.`,
-      );
+      succes(`La présence de ${nomComplet(ligne)} a été mise à jour.`);
       onReussi();
       onFermer();
     } catch (probleme) {
@@ -83,113 +89,73 @@ function FormulaireCorrection({ ligne, seanceId, onFermer, onReussi }) {
   };
 
   return (
-    <form onSubmit={soumettre} className="space-y-4" noValidate>
-      <div className="rounded-app bg-slate-50 px-3 py-2 text-sm text-slate-700">
-        <p className="font-semibold text-slate-900">
-          {ligne.nom_complet || ligne.username}
+    <ConfirmDialog
+      open
+      titre="Corriger une présence"
+      description="Vérifiez le statut avant de l’enregistrer. La modification est tracée."
+      libelleConfirmer="Enregistrer"
+      danger={false}
+      chargement={envoi}
+      onConfirmer={confirmer}
+      onAnnuler={onFermer}
+    >
+      <div className="space-y-4">
+        <p className="rounded-app bg-slate-50 px-3 py-2 font-semibold text-slate-900">
+          {nomComplet(ligne)}
         </p>
-        <p>
-          {ligne.email}
-          {ligne.num_matricule ? ` · Matricule ${ligne.num_matricule}` : ''}
-        </p>
-      </div>
 
-      {erreur && (
-        <p
-          role="alert"
-          className="rounded-app bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
-        >
-          {erreur}
-        </p>
-      )}
+        {erreur && (
+          <p
+            role="alert"
+            className="rounded-app bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
+          >
+            {erreur}
+          </p>
+        )}
 
-      <Select
-        id="correction-statut"
-        label="Statut de présence"
-        required
-        value={statut}
-        onChange={(event) => setStatut(event.target.value)}
-        error={erreurs.statut}
-        disabled={envoi}
-      >
-        {Object.entries(STATUTS_PRESENCE).map(([valeur, configuration]) => (
-          <option key={valeur} value={valeur}>
-            {configuration.label}
-          </option>
-        ))}
-      </Select>
-
-      {statut === 'JUSTIFIE' && (
-        <Input
-          id="correction-motif"
-          label="Motif de la justification"
-          value={motif}
-          onChange={(event) => setMotif(event.target.value)}
-          error={erreurs.motif_justification}
-          hint="Ce motif apparaît dans la feuille de présence et dans l’export CSV."
-          maxLength={255}
+        <Select
+          id="correction-statut"
+          label="Statut de présence"
+          required
+          value={statut}
+          onChange={(event) => setStatut(event.target.value)}
+          error={erreurs.statut}
           disabled={envoi}
-        />
-      )}
+        >
+          {Object.entries(STATUTS_PRESENCE).map(([valeur, configuration]) => (
+            <option key={valeur} value={valeur}>
+              {configuration.label}
+            </option>
+          ))}
+        </Select>
 
-      <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4">
-        <Button variant="secondary" onClick={onFermer} disabled={envoi}>
-          Annuler
-        </Button>
-        <Button type="submit" variant="primary" loading={envoi}>
-          Enregistrer le statut
-        </Button>
+        {statut === 'JUSTIFIE' && (
+          <Input
+            id="correction-motif"
+            label="Motif de la justification"
+            value={motif}
+            onChange={(event) => setMotif(event.target.value)}
+            error={erreurs.motif_justification}
+            hint="Ce motif apparaît dans la feuille de présence et dans l’export CSV."
+            maxLength={255}
+            disabled={envoi}
+          />
+        )}
       </div>
-    </form>
+    </ConfirmDialog>
   );
 }
 
-function PresencesSeance() {
-  const { id } = useParams();
-  const [filtreStatut, setFiltreStatut] = useState('');
-  const [correction, setCorrection] = useState(null);
-
-  usePageTitle('Feuille de présence');
-
-  const charger = useCallback(() => seancesApi.presences(id), [id]);
-  const { donnees, chargement, erreur, recharger } = useRequete(charger);
-
-  const seance = donnees?.seance;
-  const resume = donnees?.resume;
-  const etudiants = useMemo(() => donnees?.etudiants ?? [], [donnees]);
-
-  const lignesFiltrees = useMemo(
-    () =>
-      filtreStatut
-        ? etudiants.filter((ligne) => ligne.statut === filtreStatut)
-        : etudiants,
-    [etudiants, filtreStatut],
-  );
-
+/** Tableau d'un groupe (présents ou absents), avec recherche et pagination. */
+function GroupePresences({ titre, description, lignes, titreVide, onCorriger }) {
   const colonnes = useMemo(
     () => [
       {
-        cle: 'nom_complet',
+        cle: 'nom',
         entete: 'Étudiant',
         rendu: (ligne) => (
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-900">
-              {ligne.nom_complet || ligne.username}
-            </p>
-            <p className="text-sm text-slate-600">{ligne.email}</p>
-          </div>
+          <span className="font-semibold text-slate-900">{nomComplet(ligne)}</span>
         ),
-      },
-      {
-        cle: 'num_matricule',
-        entete: 'Matricule',
-        rendu: (ligne) => ligne.num_matricule || '—',
-      },
-      {
-        cle: 'niveau_libelle',
-        entete: 'Niveau',
-        rendu: (ligne) => ligne.niveau_libelle || ligne.niveau || '—',
-        masquerMobile: true,
       },
       {
         cle: 'statut',
@@ -197,15 +163,14 @@ function PresencesSeance() {
         rendu: (ligne) => <StatutPresenceBadge statut={ligne.statut} />,
       },
       {
-        cle: 'source',
-        entete: 'Source',
-        rendu: (ligne) => ligne.source || '—',
-        masquerMobile: true,
-      },
-      {
-        cle: 'timestamp',
-        entete: 'Pointé le',
-        rendu: (ligne) => (ligne.timestamp ? formatDateHeure(ligne.timestamp) : '—'),
+        cle: 'heure_scan',
+        entete: 'Scan',
+        valeur: (ligne) => ligne.heure_scan || '',
+        rendu: (ligne) => (
+          <span className="tabular-nums">
+            {ligne.heure_scan ? formatHeure(ligne.heure_scan) : '—'}
+          </span>
+        ),
         masquerMobile: true,
       },
       {
@@ -221,9 +186,8 @@ function PresencesSeance() {
         rendu: (ligne) => (
           <Button
             variant="secondary"
-            size="sm"
-            onClick={() => setCorrection(ligne)}
-            aria-label={`Corriger la présence de ${ligne.nom_complet || ligne.username}`}
+            onClick={() => onCorriger(ligne)}
+            aria-label={`Corriger la présence de ${nomComplet(ligne)}`}
           >
             <Pencil aria-hidden="true" className="h-4 w-4" />
             Corriger
@@ -231,10 +195,72 @@ function PresencesSeance() {
         ),
       },
     ],
-    [],
+    [onCorriger],
   );
 
-  if (chargement) {
+  return (
+    <Card>
+      <CardHeader title={titre} description={description} />
+      <CardBody>
+        <DataTable
+          titre={titre}
+          colonnes={colonnes}
+          lignes={lignes}
+          cleLigne="id"
+          libelleRecherche={`Rechercher dans ${titre.toLowerCase()}`}
+          placeholderRecherche="Nom ou prénom…"
+          rechercheDans={['nom', 'prenom']}
+          parPage={15}
+          vide={
+            <EmptyState
+              icon={UserRound}
+              title={titreVide}
+              description="Le statut se met à jour automatiquement après le scan ou une correction."
+            />
+          }
+        />
+      </CardBody>
+    </Card>
+  );
+}
+
+function PresencesSeance() {
+  const { id } = useParams();
+  const [correction, setCorrection] = useState(null);
+  const [erreurRafraichissement, setErreurRafraichissement] = useState(false);
+
+  usePageTitle('Feuille de présence');
+
+  const charger = useCallback(() => seancesApi.presences(id), [id]);
+  const { donnees, chargement, erreur, recharger, setDonnees } = useRequete(charger);
+
+  // Rafraîchissement silencieux : la feuille reste lisible pendant la mise à jour.
+  const actualiser = useCallback(async () => {
+    if (!donnees) return;
+    try {
+      const resultat = await seancesApi.presences(id);
+      setDonnees(resultat);
+      setErreurRafraichissement(false);
+    } catch {
+      setErreurRafraichissement(true);
+    }
+  }, [donnees, id, setDonnees]);
+
+  useInterval(actualiser, DELAI_RAFRAICHISSEMENT);
+
+  const seance = donnees?.seance;
+  const presents = useMemo(
+    () => donnees?.etudiants?.filter((ligne) => ligne.statut === 'PRESENT') ?? [],
+    [donnees],
+  );
+  const absents = useMemo(
+    () => donnees?.etudiants?.filter((ligne) => ligne.statut !== 'PRESENT') ?? [],
+    [donnees],
+  );
+
+  const ouvrirCorrection = useCallback((ligne) => setCorrection(ligne), []);
+
+  if (chargement && !donnees) {
     return (
       <Page>
         <SkeletonCarte className="h-32" />
@@ -248,7 +274,7 @@ function PresencesSeance() {
     );
   }
 
-  if (erreur || !donnees) {
+  if (erreur || !donnees || !seance) {
     return (
       <Page>
         <ErrorState
@@ -273,7 +299,7 @@ function PresencesSeance() {
     <Page>
       <PageHeader
         titre="Feuille de présence"
-        description={`${seance.cours_nom} · ${formatDateLongue(
+        description={`${donnees.cours} · ${formatDate(
           seance.date_seance,
         )} · ${formatPlage(seance.heure_debut, seance.heure_fin)}`}
         icone={ClipboardList}
@@ -289,7 +315,7 @@ function PresencesSeance() {
         <CardBody className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
           <p className="flex items-center gap-2 text-slate-700">
             <CalendarDays aria-hidden="true" className="h-4 w-4 text-brand-700" />
-            {formatDateLongue(seance.date_seance)}
+            {formatDate(seance.date_seance)}
           </p>
           <p className="flex items-center gap-2 text-slate-700">
             <Clock aria-hidden="true" className="h-4 w-4 text-brand-700" />
@@ -297,147 +323,129 @@ function PresencesSeance() {
           </p>
           <p className="flex items-center gap-2 text-slate-700">
             <MapPin aria-hidden="true" className="h-4 w-4 text-brand-700" />
-            Salle {seance.salle || 'non renseignée'}
+            Salle {seance.salle || 'non renseignée'} · {donnees.niveau}
           </p>
         </CardBody>
       </Card>
 
-      {resume && (
-        <section aria-labelledby="resume-presences-titre" className="space-y-3">
-          <h2 id="resume-presences-titre" className="sr-only">
-            Résumé des présences
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              titre="Présents"
-              valeur={resume.presents}
-              icone={UserRound}
-              description={`sur ${resume.total} étudiant(s)`}
-              variant="success"
-            />
-            <StatCard
-              titre="Absents"
-              valeur={resume.absents}
-              icone={UserRound}
-              description="Non pointés ou marqués absents"
-              variant="danger"
-            />
-            <StatCard
-              titre="Justifiés"
-              valeur={resume.justifies}
-              icone={UserRound}
-              description="Absences avec motif"
-              variant="warning"
-            />
-            <StatCard
-              titre="Taux de présence"
-              valeur={formatPourcentage(resume.taux_presence)}
-              icone={ClipboardList}
-              description="Présents / étudiants inscrits"
-            />
-          </div>
-        </section>
+      <section aria-labelledby="resume-presences-titre" className="space-y-3">
+        <h2 id="resume-presences-titre" className="sr-only">
+          Résumé des présences
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            titre="Étudiants attendus"
+            valeur={donnees.total}
+            icone={UserRound}
+            description="Comptes actifs du niveau"
+          />
+          <StatCard
+            titre="Présents"
+            valeur={donnees.presents}
+            icone={CheckCircle2}
+            description="Ayant scanné ou corrigé"
+            variant="success"
+          />
+          <StatCard
+            titre="Absents"
+            valeur={donnees.absents}
+            icone={XCircle}
+            description="Non pointés ou justifiés"
+            variant="danger"
+          />
+          <StatCard
+            titre="Taux de présence"
+            valeur={formatPourcentage(donnees.taux)}
+            icone={ClipboardList}
+            description="Présents / étudiants attendus"
+          />
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p role="status" aria-live="polite" className="text-sm text-slate-600">
+          Mise à jour automatique toutes les 15 secondes.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to={`/seances/${seance.id}/qr`}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-app border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 no-underline hover:bg-slate-50"
+          >
+            <QrCode aria-hidden="true" className="h-4 w-4" />
+            QR code
+          </Link>
+          <Link
+            to={`/seances/${seance.id}`}
+            className="inline-flex min-h-[44px] items-center rounded-app px-3 text-sm font-semibold text-brand-700 no-underline hover:bg-brand-50"
+          >
+            Détail de la séance
+          </Link>
+        </div>
+      </div>
+
+      {erreurRafraichissement && (
+        <Alert
+          variant="warning"
+          title="Mise à jour automatique interrompue"
+        >
+          <p>
+            La dernière actualisation a échoué. Les données affichées peuvent être
+            légèrement anciennes.
+          </p>
+          <Button variant="secondary" onClick={actualiser} className="mt-2">
+            Réessayer
+          </Button>
+        </Alert>
       )}
 
-      <Card>
-        <CardHeader
-          title="Étudiants du cours"
-          description="Le statut peut être corrigé à tout moment, même après la séance."
-          action={
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to={`/seances/${seance.id}/qr`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-app border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 no-underline hover:bg-slate-50"
-              >
-                <QrCode aria-hidden="true" className="h-4 w-4" />
-                QR code
-              </Link>
-              <Link
-                to={`/seances/${seance.id}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-app px-3 text-sm font-semibold text-brand-700 no-underline hover:bg-brand-50"
-              >
-                Détail de la séance
-              </Link>
-            </div>
-          }
-        />
-        <CardBody className="space-y-4">
-          <Select
-            id="filtre-statut-presence"
-            label="Filtrer par statut"
-            value={filtreStatut}
-            onChange={(event) => setFiltreStatut(event.target.value)}
-            className="w-full sm:max-w-xs"
-          >
-            <option value="">Tous les statuts</option>
-            {Object.entries(STATUTS_PRESENCE).map(([valeur, configuration]) => (
-              <option key={valeur} value={valeur}>
-                {configuration.label}
-              </option>
-            ))}
-          </Select>
-
-          {etudiants.length === 0 ? (
+      {donnees.total === 0 ? (
+        <Card>
+          <CardHeader
+            title="Étudiants du niveau"
+            description="La feuille se remplit dès qu’un étudiant du niveau scanne le QR code."
+          />
+          <CardBody>
             <EmptyState
               icon={UserRound}
-              title="Aucun étudiant inscrit"
-              description="Inscrivez des étudiants au cours pour pouvoir suivre leurs présences."
-              action={
-                <Link
-                  to={`/cours/${seance.cours}`}
-                  className="inline-flex min-h-[44px] items-center rounded-app bg-brand-700 px-4 font-semibold text-white no-underline hover:bg-brand-800"
-                >
-                  Gérer les inscriptions
-                </Link>
-              }
+              title="Aucun étudiant actif pour ce niveau"
+              description="Les étudiants actifs du niveau du cours sont pris en compte automatiquement, sans inscription manuelle."
             />
-          ) : (
-            <DataTable
-              titre="Feuille de présence des étudiants"
-              colonnes={colonnes}
-              lignes={lignesFiltrees}
-              libelleRecherche="Rechercher un étudiant"
-              placeholderRecherche="Nom, email, matricule…"
-              rechercheDans={['nom_complet', 'username', 'email', 'num_matricule']}
-              parPage={15}
-              vide={
-                <EmptyState
-                  icon={UserRound}
-                  title="Aucun étudiant pour ce filtre"
-                  description="Modifiez le statut sélectionné pour afficher d’autres étudiants."
-                  action={
-                    <Button variant="secondary" onClick={() => setFiltreStatut('')}>
-                      Afficher tous les statuts
-                    </Button>
-                  }
-                />
-              }
-            />
-          )}
-
-          <p className="text-sm text-slate-600">
-            Une correction manuelle remplace le statut précédent et conserve une
-            trace de la modification.
-          </p>
-        </CardBody>
-      </Card>
-
-      <Modal
-        open={Boolean(correction)}
-        onClose={() => setCorrection(null)}
-        title="Corriger une présence"
-        description="Choisissez le statut exact à enregistrer pour cet étudiant."
-      >
-        {correction && (
-          <FormulaireCorrection
-            key={`${correction.etudiant}-${correction.statut}`}
-            ligne={correction}
-            seanceId={seance.id}
-            onFermer={() => setCorrection(null)}
-            onReussi={recharger}
+          </CardBody>
+        </Card>
+      ) : (
+        <>
+          <GroupePresences
+            titre={`Présents (${presents.length})`}
+            description="Triés par nom — heure de scan affichée."
+            lignes={presents}
+            titreVide="Aucun étudiant présent"
+            onCorriger={ouvrirCorrection}
           />
-        )}
-      </Modal>
+          <GroupePresences
+            titre={`Absents (${absents.length})`}
+            description="Non pointés ou absences justifiées, triés par nom."
+            lignes={absents}
+            titreVide="Aucun étudiant absent"
+            onCorriger={ouvrirCorrection}
+          />
+        </>
+      )}
+
+      <p className="text-sm text-slate-600">
+        Une correction manuelle remplace le statut précédent et conserve une trace
+        de la modification. Aucune ligne d’absence n’est créée : les absents sont
+        calculés à partir des étudiants actifs du niveau.
+      </p>
+
+      {correction && (
+        <CorrectionPresence
+          key={`${correction.id}-${correction.statut}`}
+          ligne={correction}
+          seanceId={seance.id}
+          onFermer={() => setCorrection(null)}
+          onReussi={actualiser}
+        />
+      )}
     </Page>
   );
 }

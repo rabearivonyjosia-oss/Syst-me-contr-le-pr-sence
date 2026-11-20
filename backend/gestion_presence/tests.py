@@ -305,7 +305,7 @@ class ParcoursPresenceTests(BaseAPITest):
         self.connecter(self.enseignant)
         feuille = self.client.get(f"/api/seances/{self.seance.id}/presences/")
         self.assertEqual(feuille.status_code, 200)
-        self.assertEqual(feuille.json()["resume"]["presents"], 1)
+        self.assertEqual(feuille.json()["presents"], 1)
 
         stats = self.client.get("/api/stats/")
         self.assertEqual(stats.status_code, 200)
@@ -533,3 +533,153 @@ class FenetreScanTests(BaseAPITest):
         self.assertEqual(reponse_inactif.status_code, 403)
         self.assertEqual(reponse_inactif.json()["code"], "compte_inactif")
         self.assertEqual(Presence.objects.count(), 0)
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class FeuilleSeanceTests(BaseAPITest):
+    """Feuille complète : dynamique, ordonnée, sans absent persisté."""
+
+    def setUp(self):
+        self.enseignant = self.creer_utilisateur(
+            "enseignant@test.local", "ENSEIGNANT"
+        )
+        self.cours = cours.objects.create(
+            nom_cours="Web", niveau="L2", enseignant=self.enseignant
+        )
+        maintenant = timezone.localtime()
+        self.seance = Seance.objects.create(
+            cours=self.cours,
+            date_seance=maintenant.date(),
+            heure_debut=(maintenant - timedelta(minutes=10)).time(),
+            heure_fin=(maintenant + timedelta(minutes=50)).time(),
+            salle="B12",
+        )
+        self.ada = self.creer_utilisateur(
+            "ada@test.local",
+            "ETUDIANT",
+            niveau="L2",
+            first_name="Ada",
+            last_name="Alpha",
+            num_matricule="M1",
+        )
+        self.bob = self.creer_utilisateur(
+            "bob@test.local",
+            "ETUDIANT",
+            niveau="L2",
+            first_name="Bob",
+            last_name="Beta",
+            num_matricule="M2",
+        )
+        self.zoe = self.creer_utilisateur(
+            "zoe@test.local",
+            "ETUDIANT",
+            niveau="L2",
+            first_name="Zoé",
+            last_name="Zulu",
+            num_matricule="M3",
+        )
+        self.inactif = self.creer_utilisateur(
+            "inactif@test.local", "ETUDIANT", niveau="L2", last_name="Inactif",
+            is_active=False,
+        )
+        self.autre_niveau = self.creer_utilisateur(
+            "autre@test.local", "ETUDIANT", niveau="L3", last_name="Autre"
+        )
+
+    def lire_feuille(self):
+        self.connecter(self.enseignant)
+        reponse = self.client.get(f"/api/seances/{self.seance.id}/presences/")
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return reponse.json()
+
+    def test_forme_du_contrat_et_absents_non_persistes(self):
+        donnees = self.lire_feuille()
+
+        self.assertEqual(
+            set(donnees),
+            {
+                "seance", "cours", "niveau", "total", "presents", "absents",
+                "taux", "etudiants",
+            },
+        )
+        self.assertEqual(donnees["seance"]["id"], self.seance.id)
+        self.assertEqual(donnees["cours"], "Web")
+        self.assertEqual(donnees["niveau"], "Licence 2")
+        self.assertEqual(donnees["total"], 3)
+        self.assertEqual(donnees["presents"], 0)
+        self.assertEqual(donnees["absents"], 3)
+        self.assertEqual(donnees["taux"], 0)
+        self.assertEqual(
+            {ligne["id"] for ligne in donnees["etudiants"]},
+            {self.ada.id, self.bob.id, self.zoe.id},
+        )
+        for ligne in donnees["etudiants"]:
+            self.assertTrue(
+                {"id", "nom", "prenom", "statut", "heure_scan"} <= set(ligne)
+            )
+            self.assertEqual(ligne["statut"], Presence.Statut.ABSENT)
+            self.assertIsNone(ligne["heure_scan"])
+        self.assertEqual(Presence.objects.count(), 0)
+
+    def test_ordre_presents_puis_absents_et_tri_alpha(self):
+        Presence.objects.create(
+            seance=self.seance, etudiant=self.zoe, statut=Presence.Statut.PRESENT,
+            source=Presence.Source.SCAN,
+        )
+        Presence.objects.create(
+            seance=self.seance, etudiant=self.ada, statut=Presence.Statut.PRESENT,
+            source=Presence.Source.SCAN,
+        )
+        donnees = self.lire_feuille()
+
+        self.assertEqual(
+            [ligne["id"] for ligne in donnees["etudiants"]],
+            [self.ada.id, self.zoe.id, self.bob.id],
+        )
+        self.assertEqual(donnees["presents"], 2)
+        self.assertEqual(donnees["absents"], 1)
+        self.assertEqual(donnees["taux"], 66.7)
+        for ligne in donnees["etudiants"][:2]:
+            self.assertRegex(ligne["heure_scan"], r"^\d{2}:\d{2}$")
+
+    def test_justifie_compte_parmi_les_absents(self):
+        Presence.objects.create(
+            seance=self.seance, etudiant=self.bob, statut=Presence.Statut.PRESENT,
+        )
+        Presence.objects.create(
+            seance=self.seance,
+            etudiant=self.ada,
+            statut=Presence.Statut.JUSTIFIE,
+            motif_justification="Certificat médical",
+            source=Presence.Source.MANUEL,
+        )
+        donnees = self.lire_feuille()
+
+        self.assertEqual(donnees["presents"], 1)
+        self.assertEqual(donnees["absents"], 2)
+        self.assertEqual(donnees["taux"], 33.3)
+        self.assertEqual(donnees["etudiants"][0]["id"], self.bob.id)
+        justifie = next(
+            ligne for ligne in donnees["etudiants"] if ligne["id"] == self.ada.id
+        )
+        self.assertEqual(justifie["statut"], Presence.Statut.JUSTIFIE)
+        self.assertEqual(justifie["motif_justification"], "Certificat médical")
+
+    def test_acces_refuse_aux_etudiants(self):
+        self.connecter(self.zoe)
+        reponse = self.client.get(f"/api/seances/{self.seance.id}/presences/")
+
+        self.assertEqual(reponse.status_code, 403)
+
+    def test_feuille_vide_sans_etudiant_actif(self):
+        self.inactif.delete()
+        self.ada.delete()
+        self.bob.delete()
+        self.zoe.delete()
+        self.autre_niveau.delete()
+
+        donnees = self.lire_feuille()
+
+        self.assertEqual(donnees["total"], 0)
+        self.assertEqual(donnees["etudiants"], [])
+        self.assertEqual(donnees["taux"], 0)
