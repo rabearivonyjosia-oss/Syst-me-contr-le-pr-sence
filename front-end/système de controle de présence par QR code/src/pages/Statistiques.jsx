@@ -32,6 +32,7 @@ import {
   coursApi,
   messageDepuisErreur,
   statsApi,
+  telechargerBlob,
 } from '../services/api.js';
 import {
   formatDate,
@@ -108,14 +109,7 @@ function Statistiques() {
       if (filtresAppliques.date_fin) parametres.date_fin = filtresAppliques.date_fin;
 
       const { blob, nomFichier, nombreLignes } = await statsApi.exporter(parametres);
-      const url = URL.createObjectURL(blob);
-      const lien = document.createElement('a');
-      lien.href = url;
-      lien.download = nomFichier;
-      document.body.appendChild(lien);
-      lien.click();
-      lien.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      telechargerBlob(blob, nomFichier);
       succes(
         `Export terminé : ${formatNombre(nombreLignes)} ligne${
           nombreLignes > 1 ? 's' : ''

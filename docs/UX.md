@@ -29,7 +29,7 @@ et de vérifier immédiatement que sa présence est enregistrée.
 
 ### 1.3 Hors périmètre assumé
 
-- Pas d'export PDF (le CSV UTF-8 est le seul format livré).
+- Pas de signature ni de scellé officiel sur le PDF (feuille dactylographiée).
 - Pas de notifications temps réel ni de messagerie.
 - Pas d'application mobile native : l'interface web est responsive.
 - Pas de mode hors-ligne complet : un bandeau prévient, les actions reprennent
@@ -252,10 +252,11 @@ blanche.
 4. **Ouvrir le QR** depuis la séance, 5 minutes avant le début au plus tôt ; un
    compte à rebours indique l'ouverture et la page se rafraîchit ensuite seule.
 5. **Projeter** le QR ; le code se renouvelle toutes les 60 secondes.
-6. **Suivre la feuille de présence** en temps réel (rechargement manuel ou
-   navigation depuis la séance).
-7. **Corriger** un statut ou justifier une absence.
-8. **Exporter** le CSV depuis les statistiques.
+6. **Suivre la feuille de présence** depuis la séance : présents puis absents,
+   rafraîchissement automatique toutes les 15 secondes.
+7. **Corriger** un statut ou justifier une absence, après confirmation.
+8. **Exporter** la feuille en PDF depuis la séance, ou le CSV depuis les
+   statistiques.
 
 Points de friction traités : séance non ouverte (message + horaire), QR expiré
 (bouton de renouvellement), chevauchement (message par champ), doublon de scan

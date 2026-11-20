@@ -683,3 +683,41 @@ class FeuilleSeanceTests(BaseAPITest):
         self.assertEqual(donnees["total"], 0)
         self.assertEqual(donnees["etudiants"], [])
         self.assertEqual(donnees["taux"], 0)
+
+    def url_pdf(self):
+        return f"/api/seances/{self.seance.id}/presences/export-pdf/"
+
+    def test_export_pdf_telecharge_un_pdf_valide(self):
+        self.connecter(self.enseignant)
+        reponse = self.client.get(self.url_pdf())
+
+        self.assertEqual(reponse.status_code, 200, reponse.content[:200])
+        self.assertEqual(reponse["Content-Type"], "application/pdf")
+        self.assertTrue(reponse.content.startswith(b"%PDF-"))
+        self.assertIn(b"%%EOF", reponse.content[-2048:])
+        self.assertIn("attachment;", reponse["Content-Disposition"])
+        self.assertIn(f"seance-{self.seance.id}", reponse["Content-Disposition"])
+        self.assertEqual(int(reponse["Content-Length"]), len(reponse.content))
+
+    def test_export_pdf_sans_absent_persiste(self):
+        self.connecter(self.enseignant)
+        self.assertEqual(Presence.objects.count(), 0)
+
+        reponse = self.client.get(self.url_pdf())
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(Presence.objects.count(), 0)
+
+    def test_export_pdf_refuse_aux_etudiants(self):
+        self.connecter(self.zoe)
+        reponse = self.client.get(self.url_pdf())
+
+        self.assertEqual(reponse.status_code, 403)
+
+    def test_export_pdf_hors_perimetre_est_inexistant(self):
+        autre = self.creer_utilisateur("autre-prof@test.local", "ENSEIGNANT")
+        self.connecter(autre)
+        reponse = self.client.get(self.url_pdf())
+
+        # Cohérent avec les autres actions : la séance n'est pas dans son périmètre.
+        self.assertEqual(reponse.status_code, 404)

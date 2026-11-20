@@ -105,9 +105,10 @@ Rappeler les points clés :
 - QR temporaire de 60 secondes, renouvelable, projection et scan dès 5 minutes avant.
 - Statuts `a_venir` → `ouverte` → `en_cours` → `terminee`, un seul enregistrement par étudiant.
 - Contrôle d'accès serveur pour les trois rôles.
-- Statistiques et export CSV UTF-8.
+- Feuille complète, absents calculés, correction confirmée.
+- Statistiques, export CSV UTF-8 et export PDF de la feuille.
 - Interface accessible et responsive, états de chargement/erreur/vide gérés.
-- Tests : 22 backend, 56 frontend, lint et build verts.
+- Tests : 60 backend, 60 frontend, lint et build verts.
 
 ## Messages à anticiper
 

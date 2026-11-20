@@ -560,7 +560,22 @@ justifiée ; c'est le seul champ supplémentaire au contrat minimal.
 - création : `201` avec `{ "detail": "Présence enregistrée.", "presence": {...} }` ;
 - mise à jour : `200` avec `{ "detail": "Statut de présence mis à jour.", "presence": {...} }`.
 
-Un étudiant non inscrit au cours provoque `400 etudiant_non_inscrit`.
+Un étudiant hors du niveau du cours provoque `400 etudiant_hors_niveau`.
+
+### 8.3 Exporter la feuille en PDF
+
+`GET /api/seances/{id}/presences/export-pdf/` - enseignant propriétaire ou
+administrateur.
+
+- Réponse `200`, `Content-Type: application/pdf` ;
+- `Content-Disposition: attachment; filename="feuille-presence-seance-<id>-<date>.pdf"` ;
+- `Content-Length` renseigné ;
+- `403` pour un étudiant, `404` si la séance n'est pas dans le périmètre.
+
+Le PDF est généré côté serveur avec `reportlab` à partir de la même fonction
+que la feuille JSON : mêmes étudiants, même ordre, mêmes compteurs. Aucun absent
+n'est créé en base. La génération est sans état et peut être relancée à tout
+moment, y compris après la séance.
 
 ## 9. Scanner un QR (étudiant)
 

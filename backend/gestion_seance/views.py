@@ -3,6 +3,7 @@
 from datetime import date, time
 
 from django.db.models import Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -12,6 +13,7 @@ from rest_framework.response import Response
 from core.exceptions import ErreurMetier
 from core.permissions import EstGestionnaire
 from gestion_presence.models import Presence
+from gestion_presence.pdf import generer_pdf_feuille
 from gestion_presence.serializers import PresenceSerializer
 from gestion_presence.services import construire_feuille_seance
 from gestion_utilisateur.annuaire import etudiants_actifs_du_niveau
@@ -31,15 +33,18 @@ class SeanceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        actions_ecriture = {
+        # Actions réservées aux enseignants et administrateurs (lecture comprise
+        # pour la feuille et son export PDF).
+        actions_gestion = {
             "create",
             "update",
             "partial_update",
             "destroy",
             "qr",
             "presences",
+            "export_pdf",
         }
-        if self.action in actions_ecriture:
+        if self.action in actions_gestion:
             return [IsAuthenticated(), EstGestionnaire()]
         return [IsAuthenticated()]
 
@@ -240,6 +245,27 @@ class SeanceViewSet(viewsets.ModelViewSet):
                 **construire_feuille_seance(seance),
             }
         )
+
+    # --- Export PDF -----------------------------------------------------
+    @action(detail=True, methods=["get"], url_path="presences/export-pdf")
+    def export_pdf(self, request, pk=None):
+        seance = self.get_object()
+        self._verifier_proprietaire(seance)
+
+        feuille = construire_feuille_seance(seance)
+        contenu = generer_pdf_feuille(
+            seance,
+            seance.cours.nom_cours,
+            seance.cours.get_niveau_display(),
+            feuille,
+        )
+        nom_fichier = (
+            f"feuille-presence-seance-{seance.id}-{seance.date_seance:%d%m%Y}.pdf"
+        )
+        reponse = HttpResponse(contenu, content_type="application/pdf")
+        reponse["Content-Disposition"] = f'attachment; filename="{nom_fichier}"'
+        reponse["Content-Length"] = str(len(contenu))
+        return reponse
 
     def _corriger_presence(self, request, seance):
         serializer = CorrectionPresenceSerializer(data=request.data)

@@ -239,6 +239,16 @@ périmètre**.
 | F4 | Les absents sont **calculés** et jamais persistés. | `construire_feuille_seance()` ne crée aucun `Presence` ; un test vérifie que la base reste vide après lecture de la feuille. La lecture reste réservée aux gestionnaires (403 pour un étudiant). |
 | F5 | La feuille se met à jour toutes les 15 secondes sans clignotement. | Le rafraîchissement utilise `setDonnees` de `useRequete` et non `recharger` : aucun squelette pendant la mise à jour, avec un `role="status"` et un bouton « Réessayer » en cas d'échec silencieux. |
 
+### 8.6 Export PDF de la feuille (novembre 2026)
+
+| # | Hypothèse / décision | Conséquence |
+|---|---|---|
+| P1 | Le fichier des dépendances est renommé `backend/requirements.txt` (ancien `requirement.text`, encodé en UTF-16). | Le fichier est réécrit en UTF-8 et **épinglé** ; `reportlab==5.1.0` et sa dépendance `charset-normalizer==3.5.2` sont ajoutés. La commande `pip install -r requirements.txt` est mise à jour dans le README. |
+| P2 | Le PDF est généré côté serveur avec `reportlab`, sans stockage de fichier. | `gestion_presence/pdf.py` construit un `SimpleDocTemplate` A4 en mémoire (`BytesIO`) et renvoie les octets ; l'endpoint `GET /api/seances/{id}/presences/export-pdf/` répond en `application/pdf` avec `Content-Disposition: attachment`. |
+| P3 | Le PDF réutilise `construire_feuille_seance()`. | Pas de seconde règle métier : mêmes étudiants actifs du niveau, même tri, mêmes compteurs, aucun absent persisté. Les en-têtes reprennent cours, niveau, date (`JJ/MM/AAAA`), horaires (`HH:mm`) et salle. |
+| P4 | Le téléchargement passe par `api.js` en `responseType: 'blob'`. | `seancesApi.exporterPdf(id)` extrait le nom de fichier de `Content-Disposition` ; `telechargerBlob()` centralise `createObjectURL` / `revokeObjectURL` et est partagé avec l'export CSV. Le bouton affiche un état de chargement et un toast d'erreur. |
+| P5 | L'accès à l'export suit les mêmes permissions que la feuille. | Action classée `actions_gestion` : `403` pour un étudiant, `404` pour un enseignant hors périmètre (cohérent avec les autres actions de `SeanceViewSet`). |
+
 ## 9. Critères d'acceptation transverses
 
 Une fonctionnalité est considérée comme livrée lorsque :

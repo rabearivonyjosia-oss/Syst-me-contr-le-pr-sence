@@ -228,6 +228,18 @@ export const coursApi = {
   },
 };
 
+/** Déclenche le téléchargement d'un blob avec un nom de fichier maîtrisé. */
+export function telechargerBlob(blob, nomFichier) {
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement('a');
+  lien.href = url;
+  lien.download = nomFichier;
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // --- Séances ---------------------------------------------------------------
 export const seancesApi = {
   async list(params = {}) {
@@ -264,6 +276,18 @@ export const seancesApi = {
   async corrigerPresence(id, payload) {
     const { data } = await apiClient.post(`/api/seances/${id}/presences/`, payload);
     return data;
+  },
+  async exporterPdf(id) {
+    const reponse = await apiClient.get(
+      `/api/seances/${id}/presences/export-pdf/`,
+      { responseType: 'blob' },
+    );
+    const disposition = reponse.headers['content-disposition'] || '';
+    const correspondance = /filename="?([^";]+)"?/i.exec(disposition);
+    return {
+      blob: reponse.data,
+      nomFichier: correspondance?.[1] || `feuille-presence-seance-${id}.pdf`,
+    };
   },
 };
 

@@ -74,6 +74,7 @@ saisie manuelle, statistiques et export UTF-8.
 - Graphiques accessibles avec tableau alternatif.
 - Filtres par cours, étudiant et période.
 - Export CSV UTF-8 (BOM), séparateur `;`, compatible Excel.
+- Export PDF de la feuille de présence d'une séance, généré côté serveur.
 
 ### Expérience et accessibilité
 
@@ -108,9 +109,9 @@ saisie manuelle, statistiques et export UTF-8.
 │   ├── gestion_utilisateur/      # CustomUser, auth JWT, profil, annuaire
 │   ├── gestion_cours/            # cours, inscriptions, séances d'un cours
 │   ├── gestion_seance/           # séances, QR, feuille de présence
-│   ├── gestion_presence/         # scan, statistiques, export CSV
+│   ├── gestion_presence/         # scan, statistiques, exports CSV et PDF
 │   ├── manage.py
-│   ├── requirement.text
+│   ├── requirements.txt
 │   └── .env.example
 ├── front-end/
 │   └── système de controle de présence par QR code/
@@ -155,7 +156,7 @@ Depuis la racine du dépôt :
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirement.text
+pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
@@ -303,13 +304,13 @@ appliquées côté serveur, pas seulement dans l'interface.
   anticipée ; la présence est alors enregistrée comme `PRESENT`.
 - **Double scan** : `409 deja_present`, sans création de doublon ; traité comme
   une information dans l'interface.
-- **Absence** : toute inscription sans ligne de présence est considérée absente.
+- **Absence** : tout étudiant actif du niveau sans ligne de présence est considéré absent.
 - **Justification** : statut `JUSTIFIE` avec motif facultatif, saisi par
   l'enseignant.
 - **Chevauchements** : refusés pour un même cours, une même salle ou un même
   enseignant.
 - **Export** : CSV UTF-8 avec BOM, séparateur `;`, une ligne par couple
-  séance/étudiant.
+  séance/étudiant ; PDF de la feuille d'une séance via `reportlab`.
 - **Statistiques** : `attendu = présents + absents + justifiés` ;
   `taux = présents / attendu × 100`.
 
@@ -393,8 +394,8 @@ séparateur point-virgule.
 
 ## Limites connues
 
-- Export **CSV uniquement**, pas de PDF.
-- Pas de notifications ni de mise à jour temps réel de la feuille de présence.
+- Le PDF est une feuille dactylographiée : pas de signature ni de scellé officiel.
+- La feuille est rafraîchie toutes les 15 secondes, sans websocket temps réel.
 - Pas de révocation serveur des refresh tokens.
 - Pas de gestion des comptes enseignants dans le front : passer par
   l'administration Django.

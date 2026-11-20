@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  FileDown,
   MapPin,
   Pencil,
   QrCode,
@@ -38,6 +39,7 @@ import {
   champsDepuisErreur,
   messageDepuisErreur,
   seancesApi,
+  telechargerBlob,
 } from '../services/api.js';
 import { STATUTS_PRESENCE } from '../utils/constants.js';
 import {
@@ -226,7 +228,9 @@ function GroupePresences({ titre, description, lignes, titreVide, onCorriger }) 
 
 function PresencesSeance() {
   const { id } = useParams();
+  const { succes, erreur: notifierErreur } = useToast();
   const [correction, setCorrection] = useState(null);
+  const [exportEnCours, setExportEnCours] = useState(false);
   const [erreurRafraichissement, setErreurRafraichissement] = useState(false);
 
   usePageTitle('Feuille de présence');
@@ -259,6 +263,24 @@ function PresencesSeance() {
   );
 
   const ouvrirCorrection = useCallback((ligne) => setCorrection(ligne), []);
+
+  const exporter = useCallback(async () => {
+    setExportEnCours(true);
+    try {
+      const { blob, nomFichier } = await seancesApi.exporterPdf(id);
+      telechargerBlob(blob, nomFichier);
+      succes(`Feuille exportée dans ${nomFichier}.`);
+    } catch (probleme) {
+      notifierErreur(
+        messageDepuisErreur(
+          probleme,
+          'Impossible de générer le PDF. Réessayez dans un instant.',
+        ),
+      );
+    } finally {
+      setExportEnCours(false);
+    }
+  }, [id, notifierErreur, succes]);
 
   if (chargement && !donnees) {
     return (
@@ -367,6 +389,10 @@ function PresencesSeance() {
           Mise à jour automatique toutes les 15 secondes.
         </p>
         <div className="flex flex-wrap gap-2">
+          <Button onClick={exporter} loading={exportEnCours}>
+            <FileDown aria-hidden="true" className="h-4 w-4" />
+            Exporter en PDF
+          </Button>
           <Link
             to={`/seances/${seance.id}/qr`}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-app border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 no-underline hover:bg-slate-50"
