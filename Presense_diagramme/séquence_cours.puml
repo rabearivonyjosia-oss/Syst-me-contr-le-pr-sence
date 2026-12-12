@@ -1,0 +1,33 @@
+@startuml
+title DSS - Créer un cours
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Enseignant" as E
+participant "Système" as S
+
+E -> S : demanderCreationCours()
+S --> E : afficherFormulaireCours(listeNiveauxClasses)
+
+E -> S : saisirInformations(intitulé, code, description)
+E -> S : choisirNiveauClasse(niveauClasse)
+E -> S : validerCreation()
+
+alt Informations valides et cours inexistant
+  S -> S : verifierInformations()
+  S -> S : enregistrerCours()
+  S --> E : confirmerCreation(cours)
+else Informations invalides ou cours existant
+  S --> E : afficherErreur(message)
+end
+@enduml

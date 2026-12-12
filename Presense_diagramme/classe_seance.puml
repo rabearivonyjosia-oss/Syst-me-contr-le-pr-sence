@@ -1,0 +1,61 @@
+@startuml
+title Diagramme de classes de conception - Créer une séance
+
+hide circle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+skinparam StereotypeFontSize 12
+
+class FormulaireSeance <<dialogue>> {
+  - coursId : int
+  - date : Date
+  - heureDebut : Time
+  - heureFin : Time
+  - salle : String
+  --
+  + choisirCours(coursId)
+  + saisirInformations(date, heureDebut, heureFin, salle)
+  + soumettre()
+  + afficherConfirmation()
+  + afficherErreur(message)
+}
+
+class SeanceController <<contrôle>> {
+  --
+  + creerSeance(coursId, date, heureDebut, heureFin, salle) : boolean
+  + verifierCreneau(date, heureDebut, heureFin, salle) : boolean
+  + enregistrerSeance(seance)
+}
+
+class Seance <<entité>> {
+  - date : Date
+  - heure_debut : Time
+  - heure_fin : Time
+  - salle : String
+  - code_qr : String
+  - date_generation_qr : DateTime
+  --
+  + verifierCreneau(date, heureDebut, heureFin, salle) : boolean
+  + enregistrer()
+}
+
+class Cours <<entité>> {
+  - intitule : String
+  - code : String
+  - description : String
+  - niveau_classe : String
+  --
+  + rechercherParId(id) : Cours
+}
+
+FormulaireSeance "1" -right- "1" SeanceController : utilise >
+SeanceController "1" -right- "0..*" Seance : crée >
+Cours "1" -- "0..*" Seance : comporte >
+@enduml

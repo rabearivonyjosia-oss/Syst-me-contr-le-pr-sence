@@ -1,0 +1,34 @@
+@startuml rapport
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+
+actor "Enseignant" as Ens
+
+rectangle "Système de contrôle de présence par QR code" {
+  usecase "Consulter le rapport\nde présence des élèves" as CONSULT
+  usecase "S'authentifier" as AUTH
+  usecase "Choisir la séance" as UC1
+  usecase "Afficher la liste des\nélèves présents et absents" as UC2
+  usecase "Filtrer par statut\n(présent / absent)" as UC3
+  usecase "Télécharger le rapport" as UC4
+  usecase "Afficher un message\n(aucun élève)" as UC5
+}
+
+Ens -- CONSULT
+
+CONSULT ..> AUTH : <<include>>
+CONSULT ..> UC1 : <<include>>
+CONSULT ..> UC2 : <<include>>
+UC3 ..> CONSULT : <<extend>>
+UC4 ..> CONSULT : <<extend>>
+UC5 ..> CONSULT : <<extend>>\n[aucun élève dans la séance]
+@enduml

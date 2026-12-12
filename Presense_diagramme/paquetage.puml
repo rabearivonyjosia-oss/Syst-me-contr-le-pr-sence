@@ -1,0 +1,51 @@
+@startuml
+title Diagramme de paquetages - Contrôle de présence par QR code
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam PackageBorderColor #1F3A5F
+skinparam PackageBackgroundColor #E6F0FB
+skinparam PackageBorderThickness 2
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #FFFFFF
+
+package "presentation" as PRES {
+}
+note right of PRES
+  Pages et formulaires
+  (dialogue)
+end note
+
+package "controleurs" as CTRL {
+}
+note right of CTRL
+  AuthController, CompteController,
+  CoursController, SeanceController,
+  PresenceController, RapportController,
+  DashboardController
+end note
+
+package "services" as SERV {
+}
+note right of SERV
+  AuthService, CompteService, CoursService,
+  SeanceService, QRCodeService, PresenceService,
+  RapportService, DashboardService
+end note
+
+package "entites" as ENT {
+}
+note right of ENT
+  Utilisateur, Cours,
+  Seance, Presence
+end note
+
+database "PostgreSQL" as DB
+
+PRES ..> CTRL : <<use>>
+CTRL ..> SERV : <<use>>
+SERV ..> ENT : <<import>>
+ENT ..> DB : <<access>>
+@enduml

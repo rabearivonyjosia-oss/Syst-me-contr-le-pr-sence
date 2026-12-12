@@ -1,0 +1,38 @@
+@startuml s'authentification
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+skinparam PackageBorderColor #1F3A5F
+
+actor "Utilisateur" as User
+actor "Administrateur" as Admin
+actor "Enseignant" as Ens
+actor "Étudiant" as Etu
+
+Admin --|> User
+Ens --|> User
+Etu --|> User
+
+rectangle "Système de contrôle de présence par QR code" {
+  usecase "S'authentifier" as AUTH
+  usecase "Saisir les\nidentifiants" as UC1
+  usecase "Vérifier les\nidentifiants" as UC2
+  usecase "Rediriger selon\nle rôle" as UC3
+  usecase "Afficher un message\nd'erreur" as UC4
+}
+
+User -- AUTH
+
+AUTH ..> UC1 : <<include>>
+AUTH ..> UC2 : <<include>>
+AUTH ..> UC3 : <<include>>
+UC4 ..> AUTH : <<extend>>\n[identifiants incorrects]
+@enduml

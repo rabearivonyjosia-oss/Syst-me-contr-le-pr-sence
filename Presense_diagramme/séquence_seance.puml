@@ -1,0 +1,36 @@
+@startuml
+title DSS - Créer une séance
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Enseignant" as E
+participant "Système" as S
+
+E -> S : demanderCreationSeance()
+S --> E : afficherListeCours(coursEnseignant)
+
+E -> S : choisirCours(cours)
+S --> E : afficherFormulaireSeance()
+
+E -> S : saisirInformations(date, heureDebut, heureFin, salle)
+E -> S : validerCreation()
+
+alt Informations valides et créneau libre
+  S -> S : verifierInformations()
+  S -> S : verifierDisponibiliteCreneau()
+  S -> S : enregistrerSeance()
+  S --> E : confirmerCreation(séance)
+else Informations invalides ou créneau occupé
+  S --> E : afficherErreur(message)
+end
+@enduml

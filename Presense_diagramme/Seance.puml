@@ -1,0 +1,34 @@
+@startuml Seance
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+
+actor "Enseignant" as Ens
+
+rectangle "Système de contrôle de présence par QR code" {
+  usecase "Créer une séance" as CREER
+  usecase "S'authentifier" as AUTH
+  usecase "Choisir le cours" as UC1
+  usecase "Saisir la date, l'heure\net la salle" as UC2
+  usecase "Vérifier la disponibilité\ndu créneau" as UC3
+  usecase "Enregistrer la séance" as UC4
+  usecase "Afficher un message\nd'erreur" as UC5
+}
+
+Ens -- CREER
+
+CREER ..> AUTH : <<include>>
+CREER ..> UC1 : <<include>>
+CREER ..> UC2 : <<include>>
+CREER ..> UC3 : <<include>>
+CREER ..> UC4 : <<include>>
+UC5 ..> CREER : <<extend>>\n[informations invalides\nou créneau déjà occupé]
+@enduml

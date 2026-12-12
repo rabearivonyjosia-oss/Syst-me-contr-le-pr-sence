@@ -1,0 +1,52 @@
+@startuml
+title Diagramme de séquence de conception - Scanner le QR code de présence
+
+autonumber
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #E6F0FB
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Étudiant" as E
+participant "ScannerQR" as V
+participant "PresenceController" as C
+participant "Presence" as M
+database "Base de données" as DB
+
+E -> V : scanner le QR code
+V -> C : enregistrerPresence(codeQR, etudiantId)
+C -> DB : rechercherSeanceParQR(codeQR)
+DB --> C : séance / aucune
+
+alt QR invalide ou expiré (plus de 60 s)
+  C --> V : erreur QR
+  V --> E : afficher « QR code expiré ou invalide »
+else QR valide
+  C -> DB : verifierSeanceEnCours(seance)
+  DB --> C : résultat
+  C -> DB : verifierEtudiantDeLaClasse(etudiantId, seance)
+  DB --> C : résultat
+  C -> DB : rechercherPresence(etudiantId, seance)
+  DB --> C : résultat
+
+  alt Séance active, étudiant de la classe, présence non enregistrée
+    C -> M : new Presence(etudiant, seance, "présent", heure)
+    C -> DB : enregistrer(presence)
+    DB --> C : succès
+    C --> V : présence enregistrée
+    V --> E : afficher la confirmation
+  else Séance non active, étudiant hors classe ou présence déjà enregistrée
+    C --> V : erreur
+    V --> E : afficher un message d'erreur
+  end
+end
+@enduml

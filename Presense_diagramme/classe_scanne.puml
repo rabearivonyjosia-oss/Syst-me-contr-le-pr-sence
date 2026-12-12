@@ -1,0 +1,72 @@
+@startuml
+title Diagramme de classes de conception - Scanner le QR code de présence
+
+hide circle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+skinparam StereotypeFontSize 12
+
+class ScannerQR <<dialogue>> {
+  - codeQR : String
+  --
+  + activerCamera()
+  + scannerQRCode()
+  + afficherConfirmation()
+  + afficherErreur(message)
+}
+
+class PresenceController <<contrôle>> {
+  --
+  + enregistrerPresence(codeQR, etudiantId) : boolean
+  + validerQRCode(codeQR) : boolean
+  + verifierSeanceEnCours(seance) : boolean
+  + verifierEtudiantDeLaClasse(etudiant, seance) : boolean
+  + verifierPresenceNonEnregistree(etudiant, seance) : boolean
+}
+
+class Seance <<entité>> {
+  - date : Date
+  - heure_debut : Time
+  - heure_fin : Time
+  - salle : String
+  - code_qr : String
+  - date_generation_qr : DateTime
+  --
+  + rechercherParQR(codeQR) : Seance
+  + estEnCours() : boolean
+  + qrExpire() : boolean
+}
+
+class Utilisateur <<entité>> {
+  - nom : String
+  - prenom : String
+  - email : String
+  - mot_de_passe : String
+  - role : String
+  - classe : String
+  --
+  + getClasse() : String
+}
+
+class Presence <<entité>> {
+  - statut : String
+  - heure_pointage : DateTime
+  --
+  + rechercher(etudiantId, seanceId) : Presence
+  + enregistrer()
+}
+
+ScannerQR "1" -right- "1" PresenceController : utilise >
+PresenceController "1" -down- "0..1" Seance : valide >
+PresenceController "1" -down- "0..1" Utilisateur : identifie >
+PresenceController "1" -down- "0..*" Presence : crée >
+Seance "1" -- "0..*" Presence : enregistre >
+Utilisateur "1" -- "0..*" Presence : possède >
+@enduml

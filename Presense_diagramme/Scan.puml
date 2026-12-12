@@ -1,0 +1,34 @@
+@startuml Scan
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+
+actor "Étudiant" as Etu
+
+rectangle "Système de contrôle de présence par QR code" {
+  usecase "Scanner le QR code\nde présence" as SCAN
+  usecase "S'authentifier" as AUTH
+  usecase "Valider le QR code\n(non expiré)" as UC1
+  usecase "Vérifier la séance\nen cours" as UC2
+  usecase "Vérifier l'inscription\nà la classe" as UC3
+  usecase "Enregistrer la présence" as UC4
+  usecase "Afficher un message\nd'erreur" as UC5
+}
+
+Etu -- SCAN
+
+SCAN ..> AUTH : <<include>>
+SCAN ..> UC1 : <<include>>
+SCAN ..> UC2 : <<include>>
+SCAN ..> UC3 : <<include>>
+SCAN ..> UC4 : <<include>>
+UC5 ..> SCAN : <<extend>>\n[QR expiré, séance non active\nou présence déjà enregistrée]
+@enduml

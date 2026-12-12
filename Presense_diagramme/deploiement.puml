@@ -1,0 +1,41 @@
+@startuml
+title Diagramme de déploiement - Contrôle de présence par QR code
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam NodeBorderColor #1F3A5F
+skinparam NodeBackgroundColor #E6F0FB
+skinparam ArtifactBorderColor #1F3A5F
+skinparam ArtifactBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #FFFFFF
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+
+node "Ordinateur\n(administrateur / enseignant)" <<appareil>> as PC {
+  node "Navigateur web" <<environnement d'exécution>> as NAV1 {
+    artifact "Interface web\n(pages et formulaires)" as WEB1
+  }
+}
+
+node "Smartphone\n(étudiant)" <<appareil>> as TEL {
+  node "Navigateur web" <<environnement d'exécution>> as NAV2 {
+    artifact "Interface web\n(pages et formulaires)" as WEB2
+  }
+  node "Caméra" <<périphérique>> as CAM
+}
+
+node "Serveur d'application" <<serveur>> as APP {
+  artifact "Application serveur\n(contrôleurs, services, entités)" as BACK
+}
+
+node "Serveur de base de données" <<serveur>> as BD {
+  database "PostgreSQL\n(utilisateur, cours,\nseance, presence)" as PG
+}
+
+PC -- APP : <<HTTPS>>
+TEL -- APP : <<HTTPS>>
+APP -- BD : <<TCP/IP>>
+@enduml

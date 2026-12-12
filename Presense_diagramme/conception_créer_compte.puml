@@ -1,0 +1,40 @@
+@startuml
+title Diagramme de séquence de conception - Créer un compte
+
+autonumber
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #E6F0FB
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Utilisateur\n(administrateur ou étudiant)" as U
+participant "FormulaireCompte" as V
+participant "CompteController" as C
+participant "Utilisateur" as M
+database "Base de données" as DB
+
+U -> V : saisir les informations
+V -> C : creerCompte(nom, prenom, email, role)
+C -> DB : rechercherParEmail(email)
+DB --> C : résultat
+
+alt Email inexistant
+  C -> M : new Utilisateur(nom, prenom, email, role)
+  C -> DB : enregistrer(utilisateur)
+  DB --> C : succès
+  C --> V : compte créé
+  V --> U : afficher la confirmation
+else Email déjà utilisé
+  C --> V : erreur
+  V --> U : afficher un message d'erreur
+end
+@enduml

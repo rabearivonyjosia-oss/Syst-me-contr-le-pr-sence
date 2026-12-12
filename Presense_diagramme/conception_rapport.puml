@@ -1,0 +1,39 @@
+@startuml
+title Diagramme de séquence de conception - Consulter le rapport de présence des élèves
+
+autonumber
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #E6F0FB
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Enseignant" as E
+participant "RapportPresence" as V
+participant "RapportController" as C
+database "PostgreSQL" as DB
+
+E -> V : choisir une séance
+V -> C : consulterRapport(seanceId)
+C -> DB : SELECT séance WHERE id = seanceId
+DB --> C : séance
+
+C -> DB : SELECT élèves de la classe,\nLEFT JOIN presence
+DB --> C : liste des élèves avec statut
+
+alt La séance contient des élèves
+  C --> V : rapport (élève, statut présent/absent, heure de pointage)
+  V --> E : afficher la liste des présents et absents
+else Aucun élève dans la séance
+  C --> V : liste vide
+  V --> E : afficher « Aucun élève dans cette séance »
+end
+@enduml

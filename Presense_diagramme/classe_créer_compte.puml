@@ -1,0 +1,52 @@
+@startuml
+title Diagramme de classes de conception - Créer un compte
+
+hide circle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+skinparam StereotypeFontSize 12
+
+class FormulaireCompte <<dialogue>> {
+  - nom : String
+  - prenom : String
+  - email : String
+  - motDePasse : String
+  - role : String
+  - classe : String
+  --
+  + saisirInformations(nom, prenom, email, role)
+  + soumettre()
+  + afficherConfirmation()
+  + afficherErreur(message)
+}
+
+class CompteController <<contrôle>> {
+  --
+  + creerCompte(nom, prenom, email, role) : boolean
+  + verifierEmail(email) : boolean
+  + genererIdentifiants() : String
+  + enregistrerCompte(utilisateur)
+}
+
+class Utilisateur <<entité>> {
+  - nom : String
+  - prenom : String
+  - email : String
+  - mot_de_passe : String
+  - role : String
+  - classe : String
+  --
+  + rechercherParEmail(email) : Utilisateur
+  + enregistrer()
+}
+
+FormulaireCompte "1" -right- "1" CompteController : utilise >
+CompteController "1" -right- "0..*" Utilisateur : crée >
+@enduml

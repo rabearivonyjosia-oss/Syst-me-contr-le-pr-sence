@@ -1,0 +1,66 @@
+@startuml
+title Diagramme de la base de données PostgreSQL - Contrôle de présence par QR code
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam EntityBorderColor #1F3A5F
+skinparam EntityBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+
+entity "utilisateur" as utilisateur {
+  * id : SERIAL <<PK>>
+  --
+  * nom : VARCHAR(100)
+  * prenom : VARCHAR(100)
+  * email : VARCHAR(150) <<UNIQUE>>
+  * mot_de_passe : VARCHAR(255)
+  * role : VARCHAR(20)
+  classe : VARCHAR(50)
+}
+
+entity "cours" as cours {
+  * id : SERIAL <<PK>>
+  --
+  * intitule : VARCHAR(150)
+  * code : VARCHAR(30) <<UNIQUE>>
+  description : TEXT
+  * niveau_classe : VARCHAR(50)
+  * enseignant_id : INTEGER <<FK>>
+}
+
+entity "seance" as seance {
+  * id : SERIAL <<PK>>
+  --
+  * date : DATE
+  * heure_debut : TIME
+  * heure_fin : TIME
+  * salle : VARCHAR(50)
+  code_qr : VARCHAR(255)
+  date_generation_qr : TIMESTAMP
+  * cours_id : INTEGER <<FK>>
+}
+
+entity "presence" as presence {
+  * id : SERIAL <<PK>>
+  --
+  * statut : VARCHAR(10)
+  * heure_pointage : TIMESTAMP
+  * seance_id : INTEGER <<FK>>
+  * etudiant_id : INTEGER <<FK>>
+}
+
+utilisateur ||--o{ cours : enseigne
+cours ||--o{ seance : comporte
+seance ||--o{ presence : enregistre
+utilisateur ||--o{ presence : possède
+
+note bottom of presence
+  UNIQUE (seance_id, etudiant_id) :
+  un étudiant ne peut pointer
+  qu'une fois par séance.
+end note
+@enduml

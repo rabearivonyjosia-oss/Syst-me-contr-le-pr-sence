@@ -1,0 +1,40 @@
+@startuml
+title Diagramme de séquence de conception - Créer un cours
+
+autonumber
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #E6F0FB
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Enseignant" as E
+participant "FormulaireCours" as V
+participant "CoursController" as C
+participant "Cours" as M
+database "Base de données" as DB
+
+E -> V : saisir intitulé, code, description et classe
+V -> C : creerCours(intitule, code, description, niveauClasse)
+C -> DB : rechercherParCode(code)
+DB --> C : résultat
+
+alt Cours inexistant
+  C -> M : new Cours(intitule, code, description, niveauClasse, enseignant)
+  C -> DB : enregistrer(cours)
+  DB --> C : succès
+  C --> V : cours créé
+  V --> E : afficher la confirmation
+else Cours déjà existant
+  C --> V : erreur
+  V --> E : afficher un message d'erreur
+end
+@enduml

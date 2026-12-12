@@ -1,0 +1,34 @@
+@startuml cours
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+
+actor "Enseignant" as Ens
+
+rectangle "Système de contrôle de présence par QR code" {
+  usecase "Créer un cours" as CREER
+  usecase "S'authentifier" as AUTH
+  usecase "Saisir les informations\ndu cours" as UC1
+  usecase "Choisir le niveau\nou la classe" as UC2
+  usecase "Vérifier les\ninformations" as UC3
+  usecase "Enregistrer le cours" as UC4
+  usecase "Afficher un message\nd'erreur" as UC5
+}
+
+Ens -- CREER
+
+CREER ..> AUTH : <<include>>
+CREER ..> UC1 : <<include>>
+CREER ..> UC2 : <<include>>
+CREER ..> UC3 : <<include>>
+CREER ..> UC4 : <<include>>
+UC5 ..> CREER : <<extend>>\n[informations invalides\nou cours existant]
+@enduml

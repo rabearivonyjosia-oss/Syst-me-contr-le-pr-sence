@@ -1,0 +1,46 @@
+@startuml
+title DSS - Consulter le tableau de bord
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Administrateur" as A
+actor "Enseignant" as E
+actor "Étudiant" as T
+participant "Système" as S
+
+alt Administrateur
+  A -> S : demanderTableauDeBord()
+  S -> S : identifierRole()
+  S --> A : afficherCoursEtSeances(tousLesCours)
+  S --> A : afficherStatistiques(statistiquesGlobales)
+else Enseignant
+  E -> S : demanderTableauDeBord()
+  S -> S : identifierRole()
+  S --> E : afficherCoursEtSeances(coursEnseignant)
+  S --> E : afficherStatistiques(statistiquesCours)
+else Étudiant
+  T -> S : demanderTableauDeBord()
+  S -> S : identifierRoleEtClasse()
+  S --> T : afficherCoursEtSeances(coursClasse)
+end
+
+opt Administrateur ou enseignant : filtrer
+  A -> S : filtrer(cours, séance, période)
+  S --> A : afficherResultatsFiltres()
+end
+
+opt Administrateur ou enseignant : télécharger le rapport
+  A -> S : demanderTelechargementRapport()
+  S --> A : envoyerRapport(fichier)
+end
+@enduml

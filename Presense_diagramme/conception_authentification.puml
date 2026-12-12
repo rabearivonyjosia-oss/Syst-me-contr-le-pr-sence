@@ -1,0 +1,79 @@
+@startuml
+skinparam dpi 300
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam sequenceMessageAlign center
+skinparam ArrowColor #2B4A6F
+skinparam ArrowFontSize 11
+skinparam ActorBorderColor #2B4A6F
+skinparam ActorBackgroundColor #F4F8FD
+skinparam ParticipantBorderColor #5B84B1
+skinparam ParticipantBackgroundColor #E6F0FA
+skinparam BoundaryBorderColor #5B84B1
+skinparam BoundaryBackgroundColor #E6F0FA
+skinparam ControlBorderColor #5B84B1
+skinparam ControlBackgroundColor #E6F0FA
+skinparam EntityBorderColor #5B84B1
+skinparam EntityBackgroundColor #E6F0FA
+skinparam SequenceLifeLineBorderColor #5B84B1
+skinparam SequenceGroupBorderColor #2B4A6F
+skinparam SequenceGroupBackgroundColor #F4F8FD
+skinparam SequenceGroupHeaderFontColor #2B4A6F
+skinparam SequenceDividerBorderColor #5B84B1
+skinparam SequenceDividerBackgroundColor #F4F8FD
+skinparam NoteBackgroundColor #F4F8FD
+skinparam NoteBorderColor #5B84B1
+skinparam TitleFontColor #2B4A6F
+
+title Séquence de conception - CU1 : S'authentifier
+
+actor "Utilisateur" as U
+boundary "PageConnexion\n(React.js)" as Page
+control "AuthService\n(React.js)" as FrontSvc
+control "LoginView\n(Django)" as Vue
+control "LoginSerializer\n(Django)" as Ser
+control "AuthentificationService\n(Django)" as Svc
+entity "Utilisateur" as User
+
+U -> Page : saisirIdentifiants(email, motDePasse)
+Page -> Page : vérifierChampsRemplis()
+
+alt un champ est vide
+  Page --> U : afficherErreur("Champ obligatoire")
+else champs remplis
+  Page -> FrontSvc : seConnecter(email, motDePasse)
+  FrontSvc -> Vue : POST /api/auth/login/\n(email, motDePasse)
+  Vue -> Ser : valider(données)
+  Ser --> Vue : données valides
+  Vue -> Svc : authentifier(email, motDePasse)
+  Svc -> User : trouverParEmail(email)
+  User --> Svc : utilisateur / introuvable
+
+  alt utilisateur introuvable ou mot de passe incorrect
+    Svc --> Vue : erreur « identifiants incorrects »
+    Vue --> FrontSvc : 401 (motif)
+    FrontSvc --> Page : erreur
+    Page --> U : afficherErreur("Identifiants incorrects")
+  else compte désactivé
+    Svc --> Vue : erreur « compte désactivé »
+    Vue --> FrontSvc : 403 (motif)
+    FrontSvc --> Page : erreur
+    Page --> U : afficherErreur("Compte désactivé")
+  else identifiants valides
+    Svc -> Svc : vérifierMotDePasseHaché()
+    Svc -> Svc : genererJetons(utilisateur)
+    Svc --> Vue : jeton d'accès, jeton de rafraîchissement, rôle
+    Vue --> FrontSvc : 200 (JSON : jetons, rôle)
+    FrontSvc -> FrontSvc : enregistrerJeton()
+    FrontSvc --> Page : utilisateur connecté (rôle)
+    alt rôle = étudiant
+      Page --> U : rediriger vers l'espace étudiant
+    else rôle = enseignant
+      Page --> U : rediriger vers l'espace enseignant
+    else rôle = administrateur
+      Page --> U : rediriger vers l'espace administrateur
+    end
+  end
+end
+@enduml

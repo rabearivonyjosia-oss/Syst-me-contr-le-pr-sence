@@ -1,0 +1,65 @@
+@startuml
+left to right direction
+skinparam dpi 300
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #2B4A6F
+skinparam ArrowFontSize 11
+skinparam ActorBorderColor #2B4A6F
+skinparam ActorBackgroundColor #F4F8FD
+skinparam PackageBackgroundColor #F4F8FD
+skinparam PackageBorderColor #2B4A6F
+skinparam PackageBorderThickness 2
+skinparam ComponentBackgroundColor #E6F0FA
+skinparam ComponentBorderColor #5B84B1
+skinparam DatabaseBackgroundColor #E6F0FA
+skinparam DatabaseBorderColor #5B84B1
+
+title Architecture du système - Contrôle de présence par QR code
+
+actor "Administrateur" as Adm
+actor "Enseignant" as Ens
+actor "Étudiant" as Etu
+
+package "Couche présentation (Client)" as P {
+  component "Interface web\n(React.js, navigateur)" as Web
+  component "Scanner QR\n(caméra du téléphone)" as Scan
+}
+
+package "Couche métier (Serveur d'application / API Django)" as M {
+  component "Authentification\n(JWT et permissions)" as Auth
+  component "Gestion des cours\net séances" as Cours
+  component "Génération et validation\ndu QR code (durée limitée)" as QR
+  component "Gestion des présences" as Pres
+  component "Statistiques et exports" as Stat
+  component "Gestion des comptes" as Comptes
+  component "Planificateur\n(expiration des QR codes)" as Plan
+}
+
+package "Couche données" as D {
+  database "Base de données PostgreSQL\nutilisateur, cours, séance,\ninscription, présence" as Db
+}
+
+Adm --> Web
+Ens --> Web
+Etu --> Web
+Etu --> Scan
+
+Web --> Auth : requêtes HTTPS
+Web --> Cours
+Web --> Stat
+Web --> Comptes
+Web --> QR
+Scan --> QR : contenu du QR scanné
+
+QR --> Pres : QR valide
+Plan --> QR
+
+Auth --> Db
+Cours --> Db
+Pres --> Db
+Stat --> Db
+Comptes --> Db
+QR --> Db
+@enduml

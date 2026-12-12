@@ -1,0 +1,41 @@
+@startuml
+title DSS - Consulter le rapport de présence des élèves
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Enseignant" as E
+participant "Système" as S
+
+E -> S : demanderRapportPresence()
+S --> E : afficherListeSeances(séancesEnseignant)
+
+E -> S : choisirSeance(séance)
+
+alt La séance contient des élèves
+  S -> S : recupererStatutsPresence(séance)
+  S --> E : afficherListeEleves(élèves, statut, heurePointage)
+
+  opt Filtrer par statut
+    E -> S : filtrerParStatut(présent / absent)
+    S --> E : afficherResultatsFiltres(élèves)
+  end
+
+  opt Télécharger le rapport
+    E -> S : demanderTelechargementRapport()
+    S -> S : genererRapport(séance)
+    S --> E : envoyerRapport(fichier)
+  end
+else Aucun élève dans la séance
+  S --> E : afficherMessage("Aucun élève dans cette séance")
+end
+@enduml

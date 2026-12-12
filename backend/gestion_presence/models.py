@@ -1,10 +1,8 @@
 """Pr\u00e9sences : une ligne par \u00e9tudiant et par s\u00e9ance, avec statut et trace."""
 
 from django.db import models
-
 from gestion_seance.models import Seance
 from gestion_utilisateur.models import CustomUser
-
 
 class Presence(models.Model):
     """Statut de pr\u00e9sence d'un \u00e9tudiant \u00e0 une s\u00e9ance."""

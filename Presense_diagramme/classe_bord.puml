@@ -1,0 +1,82 @@
+@startuml
+title Diagramme de classes de conception - Consulter le tableau de bord
+
+hide circle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+skinparam StereotypeFontSize 12
+
+class TableauDeBord <<dialogue>> {
+  - listeCours : List
+  - listeSeances : List
+  - statistiques : Map
+  --
+  + ouvrir()
+  + afficherCoursEtSeances(cours, seances)
+  + afficherStatistiques(statistiques)
+}
+
+class DashboardController <<contrôle>> {
+  --
+  + afficherTableauDeBord(utilisateurId)
+  + recupererCoursEtSeances(utilisateur) : List
+  + calculerStatistiques(utilisateur) : Map
+}
+
+class Utilisateur <<entité>> {
+  - nom : String
+  - prenom : String
+  - email : String
+  - mot_de_passe : String
+  - role : String
+  - classe : String
+  --
+  + getRole() : String
+  + getClasse() : String
+}
+
+class Cours <<entité>> {
+  - intitule : String
+  - code : String
+  - description : String
+  - niveau_classe : String
+  --
+  + rechercherParEnseignant(id) : List
+  + rechercherParClasse(classe) : List
+}
+
+class Seance <<entité>> {
+  - date : Date
+  - heure_debut : Time
+  - heure_fin : Time
+  - salle : String
+  - code_qr : String
+  - date_generation_qr : DateTime
+  --
+  + rechercherParCours(coursId) : List
+}
+
+class Presence <<entité>> {
+  - statut : String
+  - heure_pointage : DateTime
+  --
+  + compterParSeance(seanceId) : int
+}
+
+TableauDeBord "1" -right- "1" DashboardController : utilise >
+DashboardController "1" -right- "1" Utilisateur : consulte >
+DashboardController "1" -down- "0..*" Cours : lit >
+DashboardController "1" -down- "0..*" Seance : lit >
+DashboardController "1" -down- "0..*" Presence : lit >
+Utilisateur "1" -- "0..*" Cours : enseigne >
+Cours "1" -- "0..*" Seance : comporte >
+Seance "1" -- "0..*" Presence : enregistre >
+Utilisateur "1" -- "0..*" Presence : possède >
+@enduml

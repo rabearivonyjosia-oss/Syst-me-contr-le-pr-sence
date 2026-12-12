@@ -1,0 +1,46 @@
+@startuml
+title Diagramme de séquence de conception - Consulter le tableau de bord
+
+autonumber
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #E6F0FB
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Utilisateur\n(admin, enseignant ou étudiant)" as U
+participant "TableauDeBord" as V
+participant "DashboardController" as C
+database "Base de données" as DB
+
+U -> V : ouvrir le tableau de bord
+V -> C : afficherTableauDeBord(utilisateurId)
+C -> DB : recupererUtilisateur(utilisateurId)
+DB --> C : utilisateur (role, classe)
+
+alt role = Administrateur
+  C -> DB : recupererTousLesCoursEtSeances()
+  DB --> C : cours et séances
+  C -> DB : calculerStatistiquesGlobales()
+  DB --> C : statistiques
+else role = Enseignant
+  C -> DB : recupererCoursEtSeances(enseignantId)
+  DB --> C : cours et séances
+  C -> DB : calculerStatistiquesCours(enseignantId)
+  DB --> C : statistiques
+else role = Étudiant
+  C -> DB : recupererCoursEtSeances(classe)
+  DB --> C : cours et séances de la classe
+end
+
+C --> V : données du tableau de bord
+V --> U : afficher le tableau de bord
+@enduml

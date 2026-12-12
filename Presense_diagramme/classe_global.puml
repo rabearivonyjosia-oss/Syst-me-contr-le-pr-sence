@@ -1,0 +1,117 @@
+@startuml
+title Diagramme de classes de conception - Contrôleurs et services
+
+left to right direction
+hide circle
+hide empty members
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 18
+skinparam ClassFontSize 20
+skinparam ClassAttributeFontSize 16
+skinparam ClassStereotypeFontSize 14
+skinparam TitleFontSize 24
+skinparam nodesep 40
+skinparam ranksep 90
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+
+class AuthController <<contrôle>> {
+  + afficherConnexion()
+  + seConnecter(email, motDePasse)
+  + seDeconnecter()
+}
+class CompteController <<contrôle>> {
+  + afficherFormulaire()
+  + creerCompte(donnees)
+}
+class CoursController <<contrôle>> {
+  + afficherFormulaire()
+  + creerCours(donnees)
+  + listerCours()
+}
+class SeanceController <<contrôle>> {
+  + afficherFormulaire()
+  + creerSeance(donnees)
+  + afficherQRCode(seanceId)
+  + regenererQRCode(seanceId)
+}
+class PresenceController <<contrôle>> {
+  + scannerQRCode(codeQR)
+  + confirmerPresence(codeQR)
+}
+class RapportController <<contrôle>> {
+  + afficherRapport(seanceId)
+  + exporterRapport(seanceId)
+}
+class DashboardController <<contrôle>> {
+  + afficherTableauDeBord()
+  + afficherStatistiques()
+}
+
+class AuthService <<service>> {
+  + authentifier(email, motDePasse) : boolean
+  + creerSession(utilisateur)
+  + determinerEspace(role) : String
+}
+class CompteService <<service>> {
+  + creerCompte(nom, prenom, email, role) : boolean
+  + verifierEmail(email) : boolean
+  + genererIdentifiants() : String
+}
+class CoursService <<service>> {
+  + creerCours(intitule, code, description, niveauClasse) : boolean
+  + verifierCode(code) : boolean
+}
+class SeanceService <<service>> {
+  + creerSeance(coursId, date, heureDebut, heureFin, salle) : boolean
+  + verifierCreneau(date, heureDebut, heureFin, salle) : boolean
+}
+class QRCodeService <<service>> {
+  + genererQRCode(seanceId) : String
+  + regenererQRCode(seanceId)
+  + validerQRCode(codeQR) : boolean
+}
+class PresenceService <<service>> {
+  + enregistrerPresence(codeQR, etudiantId) : boolean
+  + verifierEtudiantDeLaClasse(etudiant, seance) : boolean
+  + verifierPresenceNonEnregistree(etudiant, seance) : boolean
+}
+class RapportService <<service>> {
+  + genererRapport(seanceId) : List
+  + determinerStatut(eleve, seance) : String
+}
+class DashboardService <<service>> {
+  + recupererCoursEtSeances(utilisateur) : List
+  + calculerStatistiques(utilisateur) : Map
+}
+
+class Utilisateur <<entité>>
+class Cours <<entité>>
+class Seance <<entité>>
+class Presence <<entité>>
+
+AuthController "1" -- "1" AuthService
+CompteController "1" -- "1" CompteService
+CoursController "1" -- "1" CoursService
+SeanceController "1" -- "1" SeanceService
+SeanceController "1" -- "1" QRCodeService
+PresenceController "1" -- "1" PresenceService
+PresenceController "1" -- "1" QRCodeService
+RapportController "1" -- "1" RapportService
+DashboardController "1" -- "1" DashboardService
+
+AuthService "1" -- "0..*" Utilisateur
+CompteService "1" -- "0..*" Utilisateur
+CoursService "1" -- "0..*" Cours
+SeanceService "1" -- "0..*" Seance
+QRCodeService "1" -- "0..*" Seance
+PresenceService "1" -- "0..*" Presence
+RapportService "1" -- "0..*" Presence
+DashboardService "1" -- "0..*" Cours
+@enduml

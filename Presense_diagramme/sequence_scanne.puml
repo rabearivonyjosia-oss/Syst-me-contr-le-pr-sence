@@ -1,0 +1,40 @@
+@startuml title DSS - Scanner le QR code de présence
+
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Étudiant" as E
+participant "Système" as S
+
+E -> S : demanderScanQR()
+S --> E : activerScanner()
+
+E -> S : scannerQRCode(codeQR)
+
+alt QR code valide, séance en cours, étudiant inscrit, présence non encore enregistrée
+  S -> S : validerQRCode(codeQR)
+  S -> S : verifierSeanceEnCours()
+  S -> S : verifierInscriptionClasse()
+  S -> S : verifierPresenceNonEnregistree()
+  S -> S : enregistrerPresence()
+  S --> E : confirmerPresence(séance, heure)
+else QR code expiré ou invalide
+  S --> E : afficherErreur("QR code expiré ou invalide")
+else Séance non active
+  S --> E : afficherErreur("Séance non active")
+else Étudiant non inscrit à la classe
+  S --> E : afficherErreur("Vous n'appartenez pas à cette classe")
+else Présence déjà enregistrée
+  S --> E : afficherErreur("Présence déjà enregistrée")
+end
+@enduml

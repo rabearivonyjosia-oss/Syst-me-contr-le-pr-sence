@@ -14,7 +14,7 @@ urlpatterns = [
     path("api/", include("gestion_cours.urls")),
     path("api/", include("gestion_seance.urls")),
     path("api/", include("gestion_presence.urls")),
-    # --- Alias de compatibilité (anciens chemins) ----------------------
+    # ---(anciens chemins) ----------------------
     path("login/", ConnexionView.as_view(), name="legacy-login"),
     path("token/refresh/", TokenRefreshView.as_view(), name="legacy-token-refresh"),
     path("register/", InscriptionView.as_view(), name="legacy-register"),

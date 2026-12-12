@@ -1,0 +1,59 @@
+@startuml
+title Diagramme de classes de conception - Créer un cours
+
+hide circle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+skinparam StereotypeFontSize 12
+
+class FormulaireCours <<dialogue>> {
+  - intitule : String
+  - code : String
+  - description : String
+  - niveauClasse : String
+  --
+  + saisirInformations(intitule, code, description, niveauClasse)
+  + soumettre()
+  + afficherConfirmation()
+  + afficherErreur(message)
+}
+
+class CoursController <<contrôle>> {
+  --
+  + creerCours(intitule, code, description, niveauClasse) : boolean
+  + verifierCode(code) : boolean
+  + enregistrerCours(cours)
+}
+
+class Cours <<entité>> {
+  - intitule : String
+  - code : String
+  - description : String
+  - niveau_classe : String
+  --
+  + rechercherParCode(code) : Cours
+  + enregistrer()
+}
+
+class Utilisateur <<entité>> {
+  - nom : String
+  - prenom : String
+  - email : String
+  - mot_de_passe : String
+  - role : String
+  - classe : String
+  --
+  + getRole() : String
+}
+
+FormulaireCours "1" -right- "1" CoursController : utilise >
+CoursController "1" -right- "0..*" Cours : crée >
+Utilisateur "1" -- "0..*" Cours : enseigne >
+@enduml

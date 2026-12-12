@@ -1,0 +1,47 @@
+@startuml
+title Diagramme de séquence - S'authentifier
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #1F3A5F
+skinparam DatabaseBackgroundColor #E6F0FB
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Utilisateur" as U
+participant "Page de connexion" as UI
+participant "Serveur\n(AuthController)" as S
+database "Base de données" as DB
+
+U -> UI : Ouvrir la page de connexion
+UI --> U : Afficher le formulaire
+
+U -> UI : Saisir identifiant et mot de passe
+U -> UI : Cliquer sur « Se connecter »
+UI -> S : authentifier(identifiant, motDePasse)
+S -> DB : rechercherUtilisateur(identifiant)
+DB --> S : utilisateur / aucun résultat
+
+alt Identifiants valides
+  S -> S : verifierMotDePasse()
+  S -> S : creerSession(utilisateur)
+  S --> UI : succès + rôle
+  alt rôle = Administrateur
+    UI --> U : Rediriger vers l'espace administrateur
+  else rôle = Enseignant
+    UI --> U : Rediriger vers l'espace enseignant
+  else rôle = Étudiant
+    UI --> U : Rediriger vers l'espace étudiant
+  end
+else Identifiants incorrects
+  S --> UI : échec d'authentification
+  UI --> U : Afficher un message d'erreur
+end
+@enduml

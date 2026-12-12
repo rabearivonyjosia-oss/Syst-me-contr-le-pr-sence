@@ -1,0 +1,82 @@
+@startuml
+hide circle
+hide empty members
+
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 20
+skinparam ClassFontSize 20
+skinparam ClassAttributeFontSize 18
+skinparam ArrowFontSize 18
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam ClassFontStyle plain
+skinparam RoundCorner 6
+skinparam nodesep 90
+skinparam ranksep 90
+
+class Utilisateur {
+  nom
+  prenom
+  email
+  mot_de_passe
+  role
+  classe
+  --
+  sInscrire()
+  seConnecter()
+  seDeconnecter()
+  modifierProfil()
+  creerCours()
+  scannerCodeQR()
+  consulterPresences()
+}
+
+class Cours {
+  intitule
+  code
+  description
+  niveau_classe
+  --
+  ajouterCours()
+  modifierCours()
+  supprimerCours()
+  planifierSeance()
+  listerSeances()
+}
+
+class Seance {
+  date
+  heure_debut
+  heure_fin
+  salle
+  code_qr
+  date_generation_qr
+  --
+  creerSeance()
+  modifierSeance()
+  supprimerSeance()
+  genererCodeQR()
+  verifierValiditeQR()
+  cloturerSeance()
+}
+
+class Presence {
+  statut
+  heure_pointage
+  --
+  enregistrerPresence()
+  modifierStatut()
+  consulterPresence()
+  exporterListePresence()
+}
+
+Utilisateur "1" -right- "0..*" Cours : crée
+Cours "1" -down- "0..*" Seance : comporte
+Seance "1" -left- "0..*" Presence : enregistre
+Utilisateur "1" -down- "0..*" Presence : possède
+@enduml

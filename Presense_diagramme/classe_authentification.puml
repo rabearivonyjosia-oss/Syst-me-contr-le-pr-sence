@@ -1,0 +1,48 @@
+@startuml
+title Diagramme de classes de conception - S'authentifier
+
+hide circle
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #F5F9FD
+skinparam ClassHeaderBackgroundColor #D9E2F3
+skinparam ClassAttributeIconSize 0
+skinparam RoundCorner 6
+skinparam StereotypeFontSize 12
+
+class PageConnexion <<dialogue>> {
+  - email : String
+  - motDePasse : String
+  --
+  + saisirIdentifiants(email, motDePasse)
+  + soumettre()
+  + afficherErreur(message)
+  + rediriger(role)
+}
+
+class AuthController <<contrôle>> {
+  --
+  + authentifier(email, motDePasse) : boolean
+  + verifierMotDePasse(utilisateur, motDePasse) : boolean
+  + creerSession(utilisateur)
+  + determinerEspace(role) : String
+}
+
+class Utilisateur <<entité>> {
+  - nom : String
+  - prenom : String
+  - email : String
+  - mot_de_passe : String
+  - role : String
+  - classe : String
+  --
+  + getRole() : String
+  + rechercherParEmail(email) : Utilisateur
+}
+
+PageConnexion "1" -right- "1" AuthController : utilise >
+AuthController "1" -right- "0..1" Utilisateur : authentifie >
+@enduml

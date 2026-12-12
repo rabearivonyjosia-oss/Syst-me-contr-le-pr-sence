@@ -1,0 +1,50 @@
+@startuml tableaux_de_bord
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+skinparam NoteBorderColor #1F3A5F
+skinparam NoteBackgroundColor #FFFFFF
+
+actor "Administrateur" as Admin
+actor "Enseignant" as Ens
+actor "Étudiant" as Etu
+
+rectangle "Système de contrôle de présence par QR code" {
+  usecase "Consulter le\ntableau de bord" as DASH
+  usecase "S'authentifier" as AUTH
+  usecase "Afficher les cours\net séances" as UC1
+  usecase "Afficher les statistiques\nde présence" as UC2
+  usecase "Filtrer par cours,\nséance ou période" as UC3
+  usecase "Télécharger le rapport" as UC4
+}
+
+Admin -- DASH
+Ens -- DASH
+Etu -- DASH
+
+DASH ..> AUTH : <<include>>
+DASH ..> UC1 : <<include>>
+UC2 ..> DASH : <<extend>>
+UC3 ..> DASH : <<extend>>
+UC4 ..> DASH : <<extend>>
+
+note right of UC1
+  Étudiant : cours et séances
+  de son niveau / sa classe
+  Enseignant : ses cours et séances
+  Administrateur : tous les cours
+end note
+
+note right of UC2
+  Réservé à l'enseignant
+  et à l'administrateur
+end note
+@enduml

@@ -1,0 +1,51 @@
+@startuml
+title DSS - Créer un compte enseignant (par l'administrateur)
+
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E6F0FB
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F5F9FD
+
+actor "Administrateur" as A
+participant "Système" as S
+
+A -> S : demanderCreationCompteEnseignant()
+S --> A : afficherFormulaire()
+
+A -> S : saisirInformations(nom, prénom, email)
+
+alt Informations valides et compte inexistant
+  S -> S : verifierUnicite(email)
+  S -> S : genererIdentifiants()
+  S -> S : enregistrerCompte()
+  S --> A : confirmerCreation(identifiant, motDePasseTemporaire)
+else Informations invalides ou compte existant
+  S --> A : afficherErreur(message)
+end
+
+newpage DSS - Créer un compte étudiant (inscription via « Register »)
+
+actor "Étudiant" as E
+participant "Système" as S2
+
+E -> S2 : demanderInscription()
+S2 --> E : afficherFormulaireRegister()
+
+E -> S2 : saisirInformations(nom, prénom, email, motDePasse, classe/niveau)
+
+alt Informations valides et compte inexistant
+  S2 -> S2 : verifierUnicite(email)
+  S2 -> S2 : enregistrerCompte()
+  S2 --> E : confirmerInscription()
+  S2 --> E : rediriger vers la page de connexion
+else Informations invalides ou compte existant
+  S2 --> E : afficherErreur(message)
+end
+@enduml

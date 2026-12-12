@@ -1,0 +1,74 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #FFFFFF
+skinparam ActorFontColor #000000
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #E6F0FB
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #F5F9FD
+skinparam PackageBorderColor #1F3A5F
+skinparam PackageBackgroundColor #FFFFFF
+skinparam PackageBorderThickness 2
+skinparam RectangleBorderThickness 1
+
+actor "Administrateur" as Admin
+actor "Enseignant" as Ens
+actor "Étudiant" as Etu
+
+rectangle "Système de contrôle de présence par QR code" {
+
+  package "Administration" {
+    usecase "Créer un compte\nenseignant" as UC1
+    usecase "Gérer les\nenseignants" as UC2
+    usecase "Gérer les\nparamètres globaux" as UC3
+  }
+
+  package "Enseignement" {
+    usecase "Créer un cours" as UC4
+    usecase "Créer une séance" as UC5
+  }
+
+  package "Suivi des présences" {
+    usecase "Afficher le QR code" as UC6
+    usecase "Régénérer le QR\ntoutes les 60 s" as UC7
+    usecase "Consulter les\nprésences" as UC8
+    usecase "Télécharger le\nrapport" as UC9
+  }
+
+  package "Pointage" {
+    usecase "Scanner le QR code" as UC10
+    usecase "Valider le QR\net la séance" as UC11
+  }
+
+  usecase "S'authentifier" as AUTH
+}
+
+Admin -- UC1
+Admin -- UC2
+Admin -- UC3
+
+Ens -- UC4
+Ens -- UC5
+Ens -- UC6
+Ens -- UC8
+
+Etu -- UC10
+
+UC1 ..> AUTH : <<include>>
+UC2 ..> AUTH : <<include>>
+UC3 ..> AUTH : <<include>>
+UC4 ..> AUTH : <<include>>
+UC5 ..> AUTH : <<include>>
+UC6 ..> AUTH : <<include>>
+UC8 ..> AUTH : <<include>>
+UC10 ..> AUTH : <<include>>
+
+UC6 ..> UC7 : <<include>>
+UC10 ..> UC11 : <<include>>
+UC9 ..> UC8 : <<extend>>
+@enduml
