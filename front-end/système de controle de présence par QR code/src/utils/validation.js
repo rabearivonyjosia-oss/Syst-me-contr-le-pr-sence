@@ -66,6 +66,28 @@ export function validerProfil(valeurs, role) {
   return erreurs;
 }
 
+/** Compte enseignant / administrateur : le mot de passe n'est exigé qu'à la création. */
+export function validerCompte(valeurs, { creation }) {
+  const erreurs = {};
+  if (!String(valeurs.username || '').trim()) {
+    erreurs.username = 'Le nom d’utilisateur est obligatoire.';
+  }
+  if (!emailValide(valeurs.email)) {
+    erreurs.email = 'Saisissez une adresse email valide.';
+  }
+  if (!['ENSEIGNANT', 'ADMIN'].includes(valeurs.role)) {
+    erreurs.role = 'Choisissez un rôle.';
+  }
+  if (creation || valeurs.password) {
+    if (!motDePasseValide(valeurs.password)) {
+      erreurs.password = 'Le mot de passe doit contenir au moins 8 caractères.';
+    } else if (valeurs.password !== valeurs.password_confirm) {
+      erreurs.password_confirm = 'La confirmation ne correspond pas au mot de passe.';
+    }
+  }
+  return erreurs;
+}
+
 export function validerMotDePasse(valeurs) {
   const erreurs = {};
   if (!valeurs.current_password) {

@@ -189,6 +189,29 @@ export const authApi = {
   },
 };
 
+// --- Comptes enseignants / administrateurs (réservé aux administrateurs) ---
+export const comptesApi = {
+  async list(params = {}) {
+    const { data } = await apiClient.get('/api/auth/comptes/', { params });
+    return data;
+  },
+  async get(id) {
+    const { data } = await apiClient.get(`/api/auth/comptes/${id}/`);
+    return data;
+  },
+  async create(payload) {
+    const { data } = await apiClient.post('/api/auth/comptes/', payload);
+    return data;
+  },
+  async update(id, payload) {
+    const { data } = await apiClient.patch(`/api/auth/comptes/${id}/`, payload);
+    return data;
+  },
+  async remove(id) {
+    await apiClient.delete(`/api/auth/comptes/${id}/`);
+  },
+};
+
 // --- Cours -----------------------------------------------------------------
 export const coursApi = {
   async list(params = {}) {

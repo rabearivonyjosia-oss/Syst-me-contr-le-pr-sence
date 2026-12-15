@@ -153,6 +153,28 @@ le client efface ses deux jetons. Réponse `200` :
 Utilisé par les formulaires de cours (choix de l'enseignant) et d'inscription
 (recherche d'étudiants). Un étudiant reçoit `403`.
 
+### 1.8 Comptes enseignants et administrateurs
+
+CRUD réservé aux **administrateurs** (`403` pour un enseignant ou un étudiant).
+Les étudiants ne sont pas exposés ici (`404`).
+
+| Méthode | Chemin | Rôle |
+| --- | --- | --- |
+| `GET` | `/api/auth/comptes/?role=&search=&actif=` | liste non paginée |
+| `POST` | `/api/auth/comptes/` | création (`201`, `{detail, compte}`) |
+| `GET` | `/api/auth/comptes/<id>/` | détail |
+| `PATCH`/`PUT` | `/api/auth/comptes/<id>/` | modification |
+| `DELETE` | `/api/auth/comptes/<id>/` | suppression (`204`) |
+
+- champs : `id`, `username`, `email`, `first_name`, `last_name`, `nom_complet`,
+  `role` (`ENSEIGNANT` ou `ADMIN`), `role_libelle`, `telephone`, `is_active`,
+  `nb_cours`, `date_joined`, `last_login` ; `password` en écriture seule
+  (obligatoire à la création, facultatif en modification) ;
+- règles (`409` ou `400`) : un administrateur ne peut ni se supprimer, ni se
+  désactiver, ni se rétrograder ; le dernier administrateur actif est protégé
+  (`dernier_admin`) ; un enseignant responsable de cours ne peut être ni
+  supprimé (`enseignant_a_des_cours`) ni changé de rôle : le désactiver.
+
 ## 2. Format d'erreur
 
 Toutes les erreurs applicatives renvoient la même structure :

@@ -9,6 +9,7 @@ import {
   Home,
   LogOut,
   QrCode,
+  UserCog,
   UserRound,
   WifiOff,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
     mobile: true,
     roles: null,
   },
+  { key: 'comptes', to: '/comptes', label: 'Comptes', Icon: UserCog, mobile: false, roles: ['ADMIN'] },
   { key: 'aide', to: '/aide', label: 'Aide', Icon: CircleHelp, mobile: false, roles: null },
   { key: 'profil', to: '/profil', label: 'Profil', Icon: UserRound, mobile: true, roles: null },
 ];
@@ -96,7 +98,7 @@ function AppLayout() {
             <span className="leading-tight">
               <span className="block text-base font-bold text-slate-900">Présence QR</span>
               <span className="block text-xs text-slate-500">
-                {role === 'ETUDIANT' ? 'Espace étudiant' : 'Espace enseignant'}
+                {role === 'ETUDIANT' ? 'Espace étudiant' : role === 'ADMIN' ? 'Espace administrateur' : 'Espace enseignant'}
               </span>
             </span>
           </Link>
@@ -148,7 +150,7 @@ function AppLayout() {
             <span className="truncate font-bold text-slate-900">Présence QR</span>
           </div>
           <p className="hidden text-sm font-semibold text-slate-500 md:block">
-            {role === 'ETUDIANT' ? 'Espace étudiant' : 'Espace enseignant'}
+            {role === 'ETUDIANT' ? 'Espace étudiant' : role === 'ADMIN' ? 'Espace administrateur' : 'Espace enseignant'}
           </p>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-3">
