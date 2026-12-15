@@ -7,6 +7,7 @@ import {
   validerMotDePasse,
   validerProfil,
   validerSeance,
+  validerCompte,
 } from './validation.js';
 
 describe('emailValide', () => {
@@ -126,5 +127,24 @@ describe('validerInscription', () => {
       num_matricule: 'ETU-2026-001',
     });
     expect(erreurs.password_confirm).toBeDefined();
+  });
+});
+
+describe('validerCompte', () => {
+  const base = { username: 'prof', email: 'prof@ecole.mg', role: 'ENSEIGNANT' };
+
+  it('exige un mot de passe confirmé à la création', () => {
+    expect(validerCompte(base, { creation: true })).toHaveProperty('password');
+    expect(
+      validerCompte({ ...base, password: 'Secret2026!', password_confirm: 'autre' }, { creation: true }),
+    ).toHaveProperty('password_confirm');
+    expect(
+      validerCompte({ ...base, password: 'Secret2026!', password_confirm: 'Secret2026!' }, { creation: true }),
+    ).toEqual({});
+  });
+
+  it('laisse le mot de passe facultatif en modification et refuse le rôle étudiant', () => {
+    expect(validerCompte(base, { creation: false })).toEqual({});
+    expect(validerCompte({ ...base, role: 'ETUDIANT' }, { creation: false })).toHaveProperty('role');
   });
 });

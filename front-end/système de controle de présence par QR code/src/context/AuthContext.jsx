@@ -127,6 +127,7 @@ export function AuthProvider({ children }) {
       statut,
       estConnecte,
       estGestionnaire: role === 'ENSEIGNANT' || role === 'ADMIN',
+      estAdmin: role === 'ADMIN',
       estEnseignant: role === 'ENSEIGNANT',
       estEtudiant: role === 'ETUDIANT',
       chargement: statut === 'chargement',

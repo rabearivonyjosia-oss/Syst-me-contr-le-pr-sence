@@ -12,6 +12,12 @@ export const LIBELLES_ROLE = {
   ETUDIANT: 'Étudiant',
 };
 
+/** Rôles gérables depuis l'écran « Comptes » (réservé aux administrateurs). */
+export const ROLES_PERSONNEL = [
+  { value: 'ENSEIGNANT', label: 'Enseignant' },
+  { value: 'ADMIN', label: 'Administrateur' },
+];
+
 export const NIVEAUX = [
   { value: 'L1', label: 'Licence 1' },
   { value: 'L2', label: 'Licence 2' },

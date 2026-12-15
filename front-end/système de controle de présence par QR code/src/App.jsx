@@ -17,6 +17,7 @@ import PresencesSeance from './pages/PresencesSeance.jsx';
 import Statistiques from './pages/Statistiques.jsx';
 import Profil from './pages/Profil.jsx';
 import Aide from './pages/Aide.jsx';
+import Comptes from './pages/Comptes.jsx';
 import AccesRefuse from './pages/AccesRefuse.jsx';
 import NonTrouvee from './pages/NonTrouvee.jsx';
 
@@ -85,6 +86,14 @@ function App() {
               <Suspense fallback={<ChargementPage />}>
                 <Scan />
               </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/comptes"
+          element={
+            <ProtectedRoute roles={['ADMIN']}>
+              <Comptes />
             </ProtectedRoute>
           }
         />
